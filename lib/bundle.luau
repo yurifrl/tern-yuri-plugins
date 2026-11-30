@@ -39,7 +39,8 @@ end
 
 -- The one install to run now, or nil. One per pass: every install reloads all
 -- plugins, and the reload starts the next pass. A manifest already attempted
--- is not retried, so a failing or diverging install cannot loop on reloads.
+-- is not retried while it has not landed, so a failing or diverging install
+-- cannot loop on reloads; once it lands, `settled` clears the record.
 function M.next(facts: { Facts }): Action?
 	for _, f in facts do
 		local s = M.status(f)
@@ -48,6 +49,19 @@ function M.next(facts: { Facts }): Action?
 		end
 	end
 	return nil
+end
+
+-- Plugins whose attempt record should go: they are current (or linked) now,
+-- so if one is later removed or replaced, the root installs it again.
+function M.settled(facts: { Facts }): { string }
+	local out: { string } = {}
+	for _, f in facts do
+		local s = M.status(f)
+		if f.attempted ~= nil and (s == "current" or s == "linked") then
+			table.insert(out, f.name)
+		end
+	end
+	return out
 end
 
 -- The install command line for an action.

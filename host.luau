@@ -57,7 +57,17 @@ local function check()
 			return
 		end
 		local plugins_dir = (string.gsub(result.stdout, "%s+$", ""))
-		local action = bundle.next(facts(plugins_dir))
+		local found = facts(plugins_dir)
+		local settled = bundle.settled(found)
+		if #settled > 0 then
+			local attempted = tern.kv.get("attempted")
+			attempted = if type(attempted) == "table" then attempted else {}
+			for _, name in settled do
+				attempted[name] = nil
+			end
+			tern.kv.set("attempted", attempted)
+		end
+		local action = bundle.next(found)
 		if not action then
 			tern.log.debug("tern-yuri-plugins: bundled plugins current")
 			return

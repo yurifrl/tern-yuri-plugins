@@ -59,6 +59,18 @@ test("does not retry a manifest it already attempted", function()
 	assert(a and a.name == "a", "a newer bundled manifest is tried again")
 end)
 
+test("a plugin that landed forgets its attempt, so a later removal reinstalls it", function()
+	local list = bundle.settled({
+		facts("a", { installed = "v2", attempted = "h2" }),
+		facts("b", { attempted = "h2" }),
+		facts("c", { linked = true, attempted = "h2" }),
+		facts("d", { installed = "v2" }),
+	})
+	eq(table.concat(list, ","), "a,c", "current and linked are settled; failed and unattempted are not")
+	local again = bundle.next({ facts("a", {}) })
+	assert(again and again.name == "a", "removed after settling: installed again")
+end)
+
 test("nothing to do when all are current", function()
 	eq(bundle.next({ facts("a", { installed = "v2" }), facts("b", { linked = true }) }), nil, "idle")
 end)

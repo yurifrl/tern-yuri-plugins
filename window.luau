@@ -48,7 +48,7 @@ tern.command({
 				end
 				table.insert(lines, name .. ": " .. s)
 			end
-			cx:toast(if pending == 0 then "info" else "warn", if pending == 0 then "Yuri's Plugins: bundle current" else "Yuri's Plugins: " .. pending .. " to install", table.concat(lines, " · "))
+			cx:toast(if pending == 0 then "success" else "info", if pending == 0 then "Yuri's Plugins: bundle current" else "Yuri's Plugins: " .. pending .. " to install", table.concat(lines, " · "))
 		end)
 	end,
 })

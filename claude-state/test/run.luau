@@ -51,10 +51,32 @@ test("session records are validated", function()
 end)
 
 test("script output maps pids to panes and drops non-Tern pids", function()
-	local m = state.panes("10\t111\n11\t\n12\t222\n")
-	eq(m[10], "111", "first")
+	local m = state.panes("10\t111\tMon Dec  1 18:17:37 2026\n11\t\tMon Dec  1 01:00:00 2026\n12\t222\t\n13\t333\n")
+	eq(m[10].pane, "111", "first")
+	eq(m[10].start, "Mon Dec 1 18:17:37 2026", "start time squashed")
 	eq(m[11], nil, "outside Tern")
-	eq(m[12], "222", "third")
+	eq(m[12].pane, "222", "no start time")
+	eq(m[12].start, "", "empty start")
+	eq(m[13].pane, "333", "old two-column output")
+end)
+
+test("a reused pid is not taken for the claude that had it", function()
+	local s = { pid = 10, sessionId = "s", cwd = "/", procStart = "Mon Dec  1 18:17:37 2026" }
+	local live = state.panes("10\t111\tMon Dec  1 18:17:37 2026\n")
+	local reused = state.panes("10\t111\tTue Dec  2 09:00:00 2026\n")
+	eq(state.pick({ s }, live)["111"], s, "same process")
+	eq(state.pick({ s }, reused)["111"], nil, "pid reused by another process")
+	local unknown = { pid = 10, sessionId = "s", cwd = "/" }
+	eq(state.pick({ unknown }, reused)["111"], unknown, "no procStart: trusted")
+end)
+
+test("long messages are clipped on UTF-8 boundaries", function()
+	eq(state.clip("short", 10), "short", "short kept")
+	local long = string.rep("é", 3000) -- 6000 bytes
+	local clipped = state.clip(long, 4000)
+	assert(#clipped <= 4000 + 5, "within the cap")
+	assert(utf8.len(clipped) ~= nil, "still valid UTF-8")
+	assert(string.find(clipped, "…", 1, true), "marks the cut")
 end)
 
 test("pick prefers the interactive, oldest session in a pane", function()
@@ -62,7 +84,10 @@ test("pick prefers the interactive, oldest session in a pane", function()
 	local nested = { pid = 2, sessionId = "nested", cwd = "/", kind = "interactive", startedAt = 200 }
 	local bg = { pid = 3, sessionId = "bg", cwd = "/", kind = "background", startedAt = 50 }
 	local other = { pid = 4, sessionId = "other", cwd = "/", kind = "interactive", startedAt = 10 }
-	local best = state.pick({ nested, bg, outer, other }, { [1] = "p1", [2] = "p1", [3] = "p1", [4] = "p2" })
+	local function proc(pane: string): state.Proc
+		return { pane = pane, start = "" }
+	end
+	local best = state.pick({ nested, bg, outer, other }, { [1] = proc("p1"), [2] = proc("p1"), [3] = proc("p1"), [4] = proc("p2") })
 	eq(best.p1.sessionId, "outer", "pane 1")
 	eq(best.p2.sessionId, "other", "pane 2")
 end)

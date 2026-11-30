@@ -68,10 +68,11 @@ once per session daemon) does it on every load:
    - **current**: nothing.
 2. At most one install per pass. Each install reloads every plugin, and the
    reload runs the next pass, so the bundle converges in a few reloads.
-3. The root remembers the bundled manifest it tried for each plugin and never
-   retries the same one, so a failing install cannot loop. A new bundled
-   version is tried again; **Yuri's Plugins: Retry bundled installs** forgets
-   past attempts and runs a fresh pass.
+3. The root remembers the bundled manifest it tried for each plugin and does
+   not retry it until it lands, so a failing install cannot loop. Once a
+   plugin is current the record goes, so removing it later reinstalls it. A
+   new bundled version is tried again; **Yuri's Plugins: Retry bundled
+   installs** forgets past attempts and runs a fresh pass.
 
 **Yuri's Plugins: Bundle status** shows each plugin as linked, current,
 missing or outdated. `TERN_EXE` overrides the `tern` binary the root calls.
@@ -93,10 +94,12 @@ npm test         # every plugin's checks
 | `chirp/test/run.luau` | upstream's synth/voice checks, plus merging Claude panes into the agent list |
 | `tern-tab-status/tests/behavior.luau` | upstream's behavior scenarios, plus Claude detection and dots |
 
-`luau-analyze` type-checks every `lib/` and `test/` file; the plugin halves
-(`host.luau`, `window.luau`) are compiled with `luau-compile` and exercised by
-the behavior tests. `tern plugin types <dir>` writes Tern's API types for
-luau-lsp.
+`luau-analyze` type-checks every `lib/` and `test/` file, so logic lives in
+`lib/` where it can be tested. The plugin halves (`host.luau`, `window.luau`)
+use Tern's API, which the standalone analyzer cannot see: they are only
+compiled, except tern-tab-status's, which its behavior tests also run against
+a fake `tern`. Check them in an editor with luau-lsp and the types
+`tern plugin types <dir>` writes.
 
 ## Credits
 

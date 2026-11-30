@@ -13,6 +13,7 @@ end
 local CLAUDE_FILE = (tern.getenv("HOME") or "") .. "/.local/state/tern-yuri-plugins/claude-panes.json"
 local CLAUDE_STALE_MS = 15000
 local claude_snapshot = nil
+local claude_states = {}
 local function claude_panes()
     local ok, value = pcall(function()
         if not tern.fs.exists(CLAUDE_FILE) then return false end
@@ -81,6 +82,7 @@ local function sync(cx, sampled)
     restore_legacy_colors(cx)
     local rules = {}
     local has_pi = false
+    local late = {}
     local claude = claude_panes()
     if tern.kv.get("enabled") ~= false then
         table.insert(rules, BASE)
@@ -90,16 +92,23 @@ local function sync(cx, sampled)
             local program = pane and supported(cx, pane, exact, claude)
             if program then
                 if program == "pi" then has_pi = true end
+                -- Claude's own status, when claude-state publishes it, beats the pane's busy flag.
+                local agent = if program == "claude" and claude then claude[exact] else nil
+                local agent_state = if type(agent) == "table" then agent.state else nil
                 local read_key = "read:" .. tostring(pane.pane)
+                -- Claude TUIs send no agent_finished, so a turn that ends while the pane is
+                -- unfocused clears its read mark here, as agent_finished does for agent blocks.
+                local before = claude_states[exact]
+                claude_states[exact] = agent_state
+                if before == "working" and agent_state ~= nil and agent_state ~= "working" and not pane.focused then
+                    tern.kv.set(read_key, nil)
+                end
                 local read = tern.kv.get(read_key)
                 if pane.focused and pane.alert and not read then
                     read = true
                     tern.kv.set(read_key, true)
                 end
                 local selector = ':is(#sidebar,#tabbar) .tn-dk-c[data-pane="' .. exact .. '"]'
-                -- Claude's own status, when claude-state publishes it, beats the pane's busy flag.
-                local agent = if program == "claude" and claude then claude[exact] else nil
-                local agent_state = if type(agent) == "table" then agent.state else nil
                 local working = if program == "pi" then pi_working[exact] == true
                     elseif agent_state ~= nil then agent_state == "working"
                     else true
@@ -108,8 +117,10 @@ local function sync(cx, sampled)
                 end
                 table.insert(rules, selector .. "[data-st='waiting']::after{display:block;background:#e3c04b;z-index:3;}")
                 if agent_state == "waiting_input" then
-                    -- Claude asks through a notification, which Tern shows as any status: paint it waiting.
-                    table.insert(rules, selector .. "[data-st]::after{display:block;background:#e3c04b;z-index:3;}")
+                    -- Claude asks through a notification, which Tern shows as any status: paint it
+                    -- waiting over the working pulse (an animation beats plain declarations) and the
+                    -- green/red rules that come later, hence !important.
+                    table.insert(late, selector .. "[data-st]::after{display:block !important;background:#e3c04b !important;animation:none !important;}")
                 end
                 if not read then
                     table.insert(rules, selector .. "[data-st='done']::after," .. selector .. "[data-st='bell']::after{display:block;background:#4cbb70;z-index:2;}")
@@ -118,6 +129,7 @@ local function sync(cx, sampled)
             end
         end
     end
+    for _, rule in ipairs(late) do table.insert(rules, rule) end
     local css = table.concat(rules, "\n")
     if css ~= previous_css then
         tern.css("status", css)

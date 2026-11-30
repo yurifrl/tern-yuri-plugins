@@ -19,7 +19,11 @@ export type Session = {
 	kind: string?,
 	startedAt: number?,
 	statusUpdatedAt: number?,
+	procStart: string?,
 }
+
+-- A live process from claude-panes.sh.
+export type Proc = { pane: string, start: string }
 
 -- One Tern pane running Claude Code, as written to the shared file.
 export type Pane = {
@@ -62,25 +66,42 @@ function M.session(decoded: any): Session?
 	return decoded :: Session
 end
 
--- `claude-panes.sh` output ("PID\tPANE" lines) as pid -> pane id; empty pane
--- ids (a claude outside Tern) are left out.
-function M.panes(stdout: string): { [number]: string }
-	local out: { [number]: string } = {}
-	for pid, pane in string.gmatch(stdout, "(%d+)\t(%d*)\n") do
-		if pane ~= "" then
-			out[tonumber(pid) :: number] = pane
+-- Whitespace runs as one space, trimmed: `ps` pads a one-digit day.
+local function squash(s: string): string
+	return (string.gsub(string.gsub(s, "%s+", " "), "^ ?(.-) ?$", "%1"))
+end
+
+-- `claude-panes.sh` output ("PID\tPANE\tSTART" lines) as pid -> process;
+-- empty pane ids (a claude outside Tern) are left out.
+function M.panes(stdout: string): { [number]: Proc }
+	local out: { [number]: Proc } = {}
+	for row in string.gmatch(stdout, "[^\n]+") do
+		local pid, pane, start = string.match(row, "^(%d+)\t(%d*)\t?(.*)$")
+		if pid and pane ~= "" then
+			out[tonumber(pid) :: number] = { pane = pane :: string, start = squash(start or "") }
 		end
 	end
 	return out
 end
 
+-- Whether a live process is the one a session record describes: a crashed
+-- claude leaves its record behind, and its pid can come back as anything.
+-- Records or processes without a start time are trusted.
+function M.same_process(s: Session, p: Proc): boolean
+	if type(s.procStart) ~= "string" or s.procStart == "" or p.start == "" then
+		return true
+	end
+	return squash(s.procStart) == p.start
+end
+
 -- The session that owns each pane. A claude started inside another (a nested
 -- `claude -p`, a test harness) inherits TERN_PANE too, so interactive sessions
 -- beat background ones and, among equals, the one that started first wins.
-function M.pick(sessions: { Session }, pane_of: { [number]: string }): { [string]: Session }
+function M.pick(sessions: { Session }, procs: { [number]: Proc }): { [string]: Session }
 	local best: { [string]: Session } = {}
 	for _, s in sessions do
-		local pane = pane_of[s.pid]
+		local proc = procs[s.pid]
+		local pane = if proc and M.same_process(s, proc) then proc.pane else nil
 		if pane then
 			local cur = best[pane]
 			local function rank(x: Session): number
@@ -114,6 +135,27 @@ local function text_of(content: any): string?
 	return if #parts > 0 then table.concat(parts, "\n") else nil
 end
 
+-- Longest last_message published: readers cap the shared file's size, and
+-- Chirp sends only ~900 characters on anyway.
+M.MAX_MESSAGE = 4000
+
+-- `text` cut to its first and last `max / 2` bytes, on UTF-8 boundaries.
+function M.clip(text: string, max: number): string
+	if #text <= max then
+		return text
+	end
+	local half = max // 2
+	local head_end = half
+	while head_end > 0 and bit32.band(string.byte(text, head_end + 1) or 0, 0xC0) == 0x80 do
+		head_end -= 1
+	end
+	local tail_start = #text - half + 1
+	while tail_start <= #text and bit32.band(string.byte(text, tail_start) or 0, 0xC0) == 0x80 do
+		tail_start += 1
+	end
+	return string.sub(text, 1, head_end) .. "\n…\n" .. string.sub(text, tail_start)
+end
+
 -- The text of the last assistant message in a transcript tail. `decode` is
 -- tern.json.decode (injected so tests can pass their own); lines that do not
 -- decode (the tail's cut first line, a partial last write) are skipped.
@@ -129,7 +171,7 @@ function M.last_message(tail: string, decode: (string) -> any): string?
 			if ok and type(entry) == "table" and entry.type == "assistant" and type(entry.message) == "table" then
 				local text = text_of(entry.message.content)
 				if text then
-					return text
+					return M.clip(text, M.MAX_MESSAGE)
 				end
 			end
 		end

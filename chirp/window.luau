@@ -201,7 +201,7 @@ end
 local function announce(a: AgentBlock, turn_ms: number?)
 	local text = str(a.last_message) or ""
 	-- One window speaks a given turn; the others see the record and stay quiet.
-	local sig = string.format("%s:%d", a.state, hash(text))
+	local sig = claude.signature(a.state, hash(text), (a :: any).since)
 	local pane = tostring(a.pane)
 	local now = os.time()
 	local said = tern.kv.get("said")

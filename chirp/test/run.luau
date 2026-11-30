@@ -177,6 +177,10 @@ do
 	check(#blocks == 1, "merge leaves the agent list alone")
 	check(#claude.merge(blocks, snap, now + claude.STALE_MS + 5000) == 1, "a stale snapshot is ignored")
 	check(#claude.merge(blocks, nil, now) == 1, "no snapshot, no Claude panes")
+	local timed = claude.merge({}, { updated = now, panes = { ["5"] = { state = "waiting_input", since = 111 } } }, now)
+	check(timed[1].since == 111, "since comes along")
+	check(claude.signature("waiting_input", 42, 111) ~= claude.signature("waiting_input", 42, 222), "two prompts with the same text differ")
+	check(claude.signature("idle", 42, nil) == "idle:42", "agent blocks keep upstream's signature")
 	check(#claude.merge(blocks, { updated = now, panes = {} }, now) == 1, "an empty snapshot adds nothing")
 end
 

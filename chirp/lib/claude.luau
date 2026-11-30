@@ -16,7 +16,16 @@ export type Block = {
 	cwd: string,
 	state: string,
 	last_message: string?,
+	-- When Claude's status last changed (epoch ms): two prompts in one turn can
+	-- share their text, so this tells them apart. Nil for agent blocks.
+	since: number?,
 }
+
+-- What makes one spoken turn different from the next, for the once-per-turn
+-- record: the state and its text, plus `since` for Claude panes.
+function M.signature(state: string, text_hash: number, since: number?): string
+	return if since then string.format("%s:%d:%d", state, text_hash, since) else string.format("%s:%d", state, text_hash)
+end
 
 -- `blocks` plus the snapshot's panes; a pane already in `blocks` (a tern acp
 -- or tclaude chat) keeps Tern's own record. `now_ms` is epoch milliseconds.
@@ -42,6 +51,7 @@ function M.merge(blocks: { Block }, snapshot: any, now_ms: number): { Block }
 				cwd = if type(p.cwd) == "string" then p.cwd else "",
 				state = p.state,
 				last_message = if type(p.last_message) == "string" then p.last_message else nil,
+				since = if type(p.since) == "number" then p.since else nil,
 			})
 		end
 	end
