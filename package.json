@@ -1,0 +1,15 @@
+{
+  "name": "tern-yuri-plugins",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Yuri's Tern plugins in one bundle: claude-state, claude-cli-restore, claude, tern-tab-status and chirp.",
+  "license": "MIT",
+  "scripts": {
+    "test": "npm run test:root && npm run test:claude-state && npm run test:chirp && npm run test:tab-status && npm run test:compile",
+    "test:root": "luau-analyze lib/*.luau test/*.luau && luau-compile --null host.luau window.luau && luau test/run.luau",
+    "test:claude-state": "npm --prefix claude-state test",
+    "test:chirp": "npm --prefix chirp test",
+    "test:tab-status": "npm --prefix tern-tab-status ci --silent && npm --prefix tern-tab-status run check",
+    "test:compile": "luau-compile --null claude/window.luau claude-cli-restore/host.luau claude-cli-restore/window.luau"
+  }
+}

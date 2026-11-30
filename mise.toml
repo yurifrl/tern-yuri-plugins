@@ -1,0 +1,3 @@
+[tools]
+luau = "0.743"
+node = "lts"

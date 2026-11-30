@@ -1,0 +1,7 @@
+schema = 1
+id = "claude-state"
+name = "Claude State"
+version = "0.1.0"
+description = "Publishes what each Claude Code TUI in a Tern pane is doing (working, waiting, idle, last message) for tab-status and chirp."
+icon = "provider-anthropic"
+host = "host.luau"

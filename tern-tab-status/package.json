@@ -1,0 +1,33 @@
+{
+  "name": "tern-tab-status",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Show OMP, pi and Claude Code activity in Tern's tab status dots, with separate launch commands.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yoyooyooo/tern-tab-status.git"
+  },
+  "homepage": "https://github.com/yoyooyooo/tern-tab-status#readme",
+  "bugs": {
+    "url": "https://github.com/yoyooyooo/tern-tab-status/issues"
+  },
+  "keywords": [
+    "tern",
+    "tern-plugin",
+    "agent",
+    "omp",
+    "pi",
+    "tab-status"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "luau-web": "1.5.1"
+  }
+}

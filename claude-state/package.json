@@ -1,0 +1,10 @@
+{
+  "name": "claude-state",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude State: publishes Claude Code TUI pane states for other Tern plugins.",
+  "license": "MIT",
+  "scripts": {
+    "test": "luau-analyze lib/*.luau test/*.luau && luau-compile --null host.luau && luau test/run.luau"
+  }
+}
