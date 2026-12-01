@@ -1,7 +1,0 @@
-schema = 1
-id = "chirp"
-name = "Yuri Plugin - Chirp"
-version = "0.2.1"
-description = "Gives Tern a beeping robot voice: when an agent finishes or needs you, Jev reads the turn and Chirp sings it."
-icon = "bell"
-window = "window.luau"

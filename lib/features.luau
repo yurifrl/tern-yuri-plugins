@@ -1,0 +1,159 @@
+--!strict
+-- Runs the plugin's features inside one Tern plugin.
+--
+-- A feature half (features/<name>/host.luau or window.luau) is a module that
+-- returns `function(tern, ctx)`. It gets its own view of the Tern API, so
+-- features cannot step on each other:
+--   kv        keys stored as "<name>.<key>"
+--   command   ids registered as "<name>-<id>"
+--   css       sheets named "<name>-<id>"
+--   on        handlers join one dispatcher per event (see `bus`), so two
+--             features may listen to the same event; a `spawn` handler's
+--             returned spec feeds the next one
+--   log       lines start with "<name>:"
+--   plugin    .dir is the feature's folder; .data and the rest are the plugin's
+-- Everything else is Tern's own API. `ctx` carries what the root shares:
+--   ctx.config   the config.yaml reader (lib/config.luau)
+--   ctx.shared   kv for data features exchange, stored as "shared.<key>"
+
+local M = {}
+
+-- Load order: claude-state publishes what tab-status and chirp read.
+M.ORDER = { "claude-state", "claude-restore", "tab-status", "chirp" }
+
+-- `features` in config.yaml: every feature on unless switched off.
+M.DEFAULTS = {
+	["claude-state"] = true,
+	["claude-restore"] = true,
+	["tab-status"] = true,
+	chirp = true,
+} :: { [string]: any }
+
+export type Bus = {
+	add: (event: string, fn: (...any) -> any) -> (),
+	-- Handlers per event, for tests.
+	handlers: { [string]: { (...any) -> any } },
+}
+
+-- One Tern handler per event, fanning out to every feature's. A handler that
+-- raises is logged and skipped; the others still run.
+function M.bus(tern: any): Bus
+	local handlers: { [string]: { (...any) -> any } } = {}
+	local self: Bus
+	self = {
+		handlers = handlers,
+		add = function(event: string, fn: (...any) -> any)
+			local list = handlers[event]
+			if list then
+				table.insert(list, fn)
+				return
+			end
+			list = { fn }
+			handlers[event] = list
+			if event == "spawn" then
+				tern.on(event, function(spec: any, ...: any): any
+					for _, h in list :: { (...any) -> any } do
+						local ok, result = pcall(h, spec, ...)
+						if not ok then
+							tern.log.error("yuri-plugins: spawn handler failed", result)
+						elseif result ~= nil then
+							spec = result
+						end
+					end
+					return spec
+				end)
+			else
+				tern.on(event, function(...: any)
+					for _, h in list :: { (...any) -> any } do
+						local ok, err = pcall(h, ...)
+						if not ok then
+							tern.log.error("yuri-plugins: " .. event .. " handler failed", err)
+						end
+					end
+				end)
+			end
+		end,
+	}
+	return self
+end
+
+--- Raw kv under "shared.": what one feature publishes for others.
+function M.shared(tern: any): any
+	return {
+		get = function(key: string): any
+			return tern.kv.get("shared." .. key)
+		end,
+		set = function(key: string, value: any)
+			tern.kv.set("shared." .. key, value)
+		end,
+	}
+end
+
+--- Feature `name`'s view of `tern`, rooted at folder `dir`.
+function M.scope(tern: any, name: string, dir: string, bus: Bus): any
+	local prefix = name .. "."
+	local log = {}
+	for _, level in { "debug", "info", "warn", "error" } do
+		log[level] = function(...: any)
+			tern.log[level](name .. ":", ...)
+		end
+	end
+	local view = {
+		kv = {
+			get = function(key: string): any
+				return tern.kv.get(prefix .. key)
+			end,
+			set = function(key: string, value: any)
+				tern.kv.set(prefix .. key, value)
+			end,
+		},
+		command = function(spec: any): any
+			local scoped = table.clone(spec)
+			scoped.id = name .. "-" .. spec.id
+			return tern.command(scoped)
+		end,
+		css = function(id: string, css: string): any
+			return tern.css(name .. "-" .. id, css)
+		end,
+		on = function(event: string, fn: (...any) -> any)
+			bus.add(event, fn)
+		end,
+		log = log,
+		plugin = setmetatable({ dir = dir }, {
+			__index = function(_, key: string): any
+				return tern.plugin[key]
+			end,
+		}),
+	}
+	return setmetatable(view, {
+		__index = function(_, key: string): any
+			return tern[key]
+		end,
+	})
+end
+
+export type Half = (tern: any, ctx: any) -> ()
+
+--- Runs the enabled halves in M.ORDER. `halves` maps a feature to its module
+--- function (a feature without this half is absent); `enabled` is the merged
+--- `features` config. A half that raises is logged; the rest still start.
+--- Returns the names started.
+function M.start(tern: any, halves: { [string]: Half }, enabled: { [string]: any }, ctx: any, root: string): { string }
+	local bus = M.bus(tern)
+	local started: { string } = {}
+	for _, name in M.ORDER do
+		local half = halves[name]
+		if half and enabled[name] == true then
+			local view = M.scope(tern, name, root .. "/features/" .. name, bus)
+			local ok, err = pcall(half, view, ctx)
+			if ok then
+				table.insert(started, name)
+			else
+				tern.log.error("yuri-plugins: feature " .. name .. " failed to start", err)
+			end
+		end
+	end
+	return started
+end
+
+return M

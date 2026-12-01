@@ -1,8 +1,8 @@
 schema = 1
 id = "tern-yuri-plugins"
-name = "Yuri Plugin - Bundle"
-version = "0.1.1"
-description = "Bundle root: installs claude-state, claude-cli-restore, tab-status and chirp, and keeps them at the bundled versions."
-icon = "puzzle"
+name = "Yuri Plugins"
+version = "0.2.0"
+description = "Claude Code in Tern: status dots, a beep when a turn ends, resume after a daemon restart, and Claude's live state. Each feature switches on or off in ~/.config/tern-yuri-plugins/config.yaml."
+icon = "provider-anthropic"
 host = "host.luau"
 window = "window.luau"
