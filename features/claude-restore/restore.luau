@@ -90,6 +90,34 @@ function M.command(rec: Record, cfg: Config, exists: (string) -> boolean): strin
 	return fill(if resumable then cfg.resume else cfg.replay, values)
 end
 
+--- The command an ACP chat started through a wrapper (`c --acp`) reopens
+--- with, or nil to leave Tern's. Tern only knows the agent command it would
+--- run (`tern acp claude`) and appends the flag and session itself, so the
+--- wrapper is swapped in only when it means exactly that command: the shell
+--- line starts with one of `prefixes` followed by `--acp`, and Tern's command
+--- is `tern acp claude` with nothing after it. `--yolo` on the original line
+--- is kept (cly maps it to bypassPermissions).
+function M.reopen(ev: any, prefixes: { string }): string?
+	if type(ev) ~= "table" or ev.agent ~= "acp" or type(ev.line) ~= "string" or type(ev.command) ~= "string" then
+		return nil
+	end
+	if not string.match(ev.command, "^%s*tern acp claude%s*$") then
+		return nil
+	end
+	local first = string.match(ev.line, "^%s*(%S+)")
+	local known = false
+	for _, p in prefixes do
+		if p == first then
+			known = true
+		end
+	end
+	if not known or not string.find(" " .. ev.line .. " ", " --acp ", 1, true) then
+		return nil
+	end
+	local yolo = string.find(" " .. ev.line .. " ", " --yolo ", 1, true) ~= nil
+	return (first :: string) .. " --acp" .. (if yolo then " --yolo" else "")
+end
+
 --- fish's `-C` init: cd to the record's folder, then type `line` at the first
 --- prompt and run it, so Tern sees the command (tab title, program icon).
 function M.init(line: string, cwd: string?): string

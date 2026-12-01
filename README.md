@@ -41,6 +41,14 @@ A Claude Code SessionStart/SessionEnd hook writes one record per pane,
 that pane's shell again, fish gets the `resume` command typed at its first
 prompt, or `replay` when the session has no transcript yet. fish only.
 
+ACP chats (`c --acp`, which runs `tern acp claude`) Tern reopens itself, but
+only as plain `tern acp claude`, skipping the wrapper. claude-restore's
+`reopen` hook swaps the wrapper back in, keeping `--yolo`: the chat comes back
+through `c --acp`, so cly sets up its proxy and session name again. It does
+this only when Tern's command is exactly `tern acp claude`; otherwise Tern's
+own reopen stands. Every reopen is logged in **Claude Restore: Show last
+restores**.
+
 ## Configuration
 
 `~/.config/tern-yuri-plugins/config.yaml` (`TERN_YURI_PLUGINS_CONFIG`

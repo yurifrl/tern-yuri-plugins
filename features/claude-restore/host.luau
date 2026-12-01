@@ -60,6 +60,25 @@ return function(tern: any, ctx: any)
 		return if ok then rec else nil
 	end
 
+	-- An ACP chat started as `c --acp` comes back through `c --acp`, keeping
+	-- cly's environment (proxy, session name, --yolo); see restore.reopen.
+	tern.on("reopen", function(ev: any): string?
+		local started = os.clock()
+		local names = ctx.config.section("claude", config.CLAUDE)
+		local command = restore.reopen(ev, names.command_prefixes)
+		note(
+			tostring(ev.pane),
+			"reopen",
+			string.format(
+				"%s %s [%s] line=%q tern=%q session=%q",
+				tostring(ev.how), tostring(ev.agent), if command then "via " .. command else "Tern's own",
+				tostring(ev.line), tostring(ev.command), tostring(ev.session)
+			),
+			started
+		)
+		return command
+	end)
+
 	tern.on("spawn", function(spec: any): any
 		local started = os.clock()
 		local pane = spec.env and spec.env.TERN_PANE

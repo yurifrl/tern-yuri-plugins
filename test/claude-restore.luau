@@ -78,6 +78,23 @@ test("drop_flags leaves out flags that are now the default", function()
 	eq(restore.command(cly, cfg, no), "c '-r'", "replay without --cli")
 end)
 
+test("an ACP chat started as c --acp reopens through c --acp", function()
+	local prefixes = { "c", "claude" }
+	local function ev(line: string?, command: string?, agent: string?): any
+		return { agent = agent or "acp", line = line, command = command or "tern acp claude", session = "x", how = "resume", pane = 1 }
+	end
+	eq(restore.reopen(ev("c --acp"), prefixes), "c --acp", "plain")
+	eq(restore.reopen(ev("c --acp --yolo"), prefixes), "c --acp --yolo", "yolo kept")
+	eq(restore.reopen(ev("c --yolo --acp -r abc"), prefixes), "c --acp --yolo", "resume args dropped, Tern adds its own")
+	eq(restore.reopen(ev("tern acp claude"), prefixes), nil, "started without the wrapper: Tern's")
+	eq(restore.reopen(ev("c"), prefixes), nil, "a TUI line is not an ACP chat")
+	eq(restore.reopen(ev("c --acp", "tern acp"), prefixes), nil, "Tern's command lacks the agent: not equivalent")
+	eq(restore.reopen(ev("c --acp", "tern acp claude --mode plan"), prefixes), nil, "extra args Tern keeps: not equivalent")
+	eq(restore.reopen(ev("c --acp", nil, "omp"), prefixes), nil, "omp chats untouched")
+	eq(restore.reopen(ev(nil), prefixes), nil, "no line")
+	eq(restore.reopen(ev("x --acp"), prefixes), nil, "unknown wrapper")
+end)
+
 test("fish init cds, then types and runs the line once", function()
 	local init = restore.init("c --cli --resume s-1", "/w/it's here")
 	eq(string.sub(init, 1, 20), "cd '/w/it\\'s here'; ", "quoted cd")
