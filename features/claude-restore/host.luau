@@ -18,8 +18,36 @@
 local config = require("../../lib/config")
 local restore = require("./restore")
 
+-- The last decisions, newest last, shared as "restore-log" for the window's
+-- "Claude Restore: Show last restores" command.
+local LOG_SIZE = 30
+
 return function(tern: any, ctx: any)
 	local HOME = tern.getenv("HOME") or ""
+	local log: { any } = {}
+	local flushing = false
+
+	-- Notes one decision. The shared file is written from a timer, after the
+	-- filter has answered, so the 50 ms spawn wait never pays for the write.
+	local function note(pane: string?, program: string, outcome: string, started: number)
+		table.insert(log, {
+			at = os.time(),
+			pane = pane or "",
+			shell = string.match(program, "[^/]+$") or program,
+			outcome = outcome,
+			ms = math.floor((os.clock() - started) * 1000 * 10 + 0.5) / 10,
+		})
+		while #log > LOG_SIZE do
+			table.remove(log, 1)
+		end
+		if not flushing then
+			flushing = true
+			tern.timer(0, function()
+				flushing = false
+				ctx.shared.set("restore-log", log)
+			end)
+		end
+	end
 
 	local function record(dir: string, pane: string): restore.Record?
 		local path = dir .. "/" .. pane .. ".json"
@@ -33,21 +61,26 @@ return function(tern: any, ctx: any)
 	end
 
 	tern.on("spawn", function(spec: any): any
-		local pane = spec.env.TERN_PANE
+		local started = os.clock()
+		local pane = spec.env and spec.env.TERN_PANE
 		if not pane or not string.match(pane, "^%d+$") then
-			return spec
+			note(pane, spec.program, "no TERN_PANE", started)
+			return nil
 		end
 		-- `-C` (init command, then interactive) is fish's; other shells keep a plain prompt.
 		if string.match(spec.program, "[^/]+$") ~= "fish" then
-			return spec
+			note(pane, spec.program, "not fish", started)
+			return nil
 		end
 		local cfg = ctx.config.section("claude-restore", restore.DEFAULTS)
 		if cfg.records == "" then
-			return spec
+			note(pane, spec.program, "off: no records folder configured", started)
+			return nil
 		end
 		local rec = record(config.expand(cfg.records, HOME), pane)
 		if not rec then
-			return spec
+			note(pane, spec.program, "no record", started)
+			return nil
 		end
 		local line = restore.command(rec, cfg, tern.fs.exists)
 		local cwd = if type(rec.cwd) == "string" and rec.cwd ~= "" and tern.fs.exists(rec.cwd) then rec.cwd else nil
@@ -55,6 +88,7 @@ return function(tern: any, ctx: any)
 		table.insert(args, "-C")
 		table.insert(args, restore.init(line, cwd))
 		spec.args = args
+		note(pane, spec.program, "restoring: " .. line, started)
 		return spec
 	end)
 end

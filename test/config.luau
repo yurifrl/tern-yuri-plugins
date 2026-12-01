@@ -158,6 +158,19 @@ test("config: reader parses on change, warns once, survives bad files", function
 	eq(reader.path(), P, "path")
 end)
 
+test("config: a symlinked file (capped read refused) is read whole", function()
+	local reader = config.reader({
+		getenv = function(k: string): string? return if k == "HOME" then "/h" else nil end,
+		exists = function(_p: string): boolean return true end,
+		read = function(_p: string, max: number?): string
+			if max then error("not a regular non-symlink file") end
+			return "claude-restore:\n  records: ~/r\n"
+		end,
+		warn = function(m: string) error("unexpected warning: " .. m) end,
+	})
+	eq(reader.section("claude-restore", { records = "" }).records, "~/r", "symlinked config read")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("shared tests failed")

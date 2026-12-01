@@ -94,7 +94,7 @@ end
 export type Io = {
 	getenv: (string) -> string?,
 	exists: (string) -> boolean,
-	read: (string, number) -> string,
+	read: (string, number?) -> string,
 	warn: (string) -> (),
 }
 
@@ -119,7 +119,13 @@ function M.reader(io: Io): Reader
 			if not io.exists(path) then
 				return nil
 			end
-			return io.read(path, MAX_BYTES)
+			-- A capped read refuses symlinks (tern.fs), and a dotfiles-managed
+			-- config usually is one: then read it whole.
+			local capped, text = pcall(io.read, path, MAX_BYTES)
+			if capped then
+				return text
+			end
+			return io.read(path)
 		end)
 		local text: string? = if ok then result else nil
 		if not ok and text ~= last_text then
