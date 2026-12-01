@@ -27,12 +27,31 @@ await stat(path.join(root, field('window')));
 
 const hostSource = await text(field('host'));
 const windowSource = await text(field('window'));
+// The behavior VM runs both halves as one chunk, which has no `require`: a shim
+// serves lib/*.luau by basename, as Tern's relative require would.
+const libNames = (await readdir(path.join(root, 'lib'))).filter((name) => name.endsWith('.luau'));
+const libSources = await Promise.all(libNames.map((name) => text(`lib/${name}`)));
+const requireShim = `
+local require
+local __lib_sources = {}
+${libNames.map((name, i) => `__lib_sources[${JSON.stringify(name.replace(/\.luau$/, ''))}] = function()\n${libSources[i]}\nend`).join('\n')}
+local __lib_loaded = {}
+require = function(name)
+    local key = string.match(name, "([^/]+)$")
+    if __lib_loaded[key] == nil then
+        __lib_loaded[key] = assert(__lib_sources[key], "unknown module " .. name)()
+    end
+    return __lib_loaded[key]
+end
+`;
 const behaviorSource = await text('tests/behavior.luau');
 const vm = await LuauState.createAsync();
 try {
     vm.loadstring(hostSource, field('host'), true);
     vm.loadstring(windowSource, field('window'), true);
+    libNames.forEach((name, i) => vm.loadstring(libSources[i], `lib/${name}`, true));
     const run = vm.loadstring(`
+${requireShim}
 local function load_host_plugin(api)
     local tern = api
 ${hostSource}

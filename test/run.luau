@@ -77,7 +77,7 @@ end)
 
 test("bundled list installs claude-state first", function()
 	eq(bundle.BUNDLED[1], "claude-state", "producer before readers")
-	eq(#bundle.BUNDLED, 5, "five plugins")
+	eq(#bundle.BUNDLED, 4, "four plugins")
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

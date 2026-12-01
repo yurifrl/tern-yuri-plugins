@@ -4,7 +4,23 @@ local previous_css = nil
 local pi_working = {}
 local inspecting = false
 local shells = {sh = true, bash = true, zsh = true, fish = true, dash = true, ksh = true, csh = true, tcsh = true}
-local claude_programs = {c = true, claude = true, headroom = true, tclaude = true}
+local config = require("./lib/config")
+-- Which panes run Claude Code: `claude` in ~/.config/tern-yuri-plugins/config.yaml
+-- (program names and command-line first words), read on every refresh and parsed
+-- only when the file changes.
+local settings = config.reader({
+    getenv = tern.getenv,
+    exists = tern.fs.exists,
+    read = tern.fs.read,
+    warn = function(msg) tern.log.warn(msg) end,
+})
+local function claude_names()
+    local cfg = settings.section("claude", config.CLAUDE)
+    local programs, prefixes = {}, {}
+    for _, name in ipairs(cfg.programs) do programs[name] = true end
+    for _, word in ipairs(cfg.command_prefixes) do prefixes[word] = true end
+    return programs, prefixes
+end
 local function optional(value)
     return if value == tern.json.null then nil else value
 end
@@ -29,10 +45,11 @@ local function supported(cx, pane, exact, claude)
     local program = optional(pane.program)
     local name = program and string.match(program, "([^/\\]+)$")
     if name == "omp" or name == "pi" then return name end
-    if claude_programs[name] then return "claude" end
+    local programs, prefixes = claude_names()
+    if programs[name] then return "claude" end
     local running = optional(pane.running)
     local line = running and optional(running.line)
-    if type(line) == "string" and (string.match(line, "^c%f[%s%z]") or string.match(line, "^claude%f[%s%z]")) then
+    if type(line) == "string" and prefixes[string.match(line, "^(%S+)") or ""] then
         return "claude"
     end
     if not shells[name] then return false end

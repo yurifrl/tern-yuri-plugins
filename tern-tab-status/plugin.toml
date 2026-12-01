@@ -1,7 +1,7 @@
 schema = 1
 id = "tern-tab-status"
 name = "Tern Tab Status"
-version = "0.3.0"
+version = "0.4.0"
 description = "Show OMP, pi and Claude Code activity in tab status dots, with separate launch commands."
 window = "window.luau"
 host = "host.luau"

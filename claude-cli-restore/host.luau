@@ -1,74 +1,66 @@
--- Resume a plain claude TUI after the session daemon restarts.
+--!strict
+-- Resume a Claude Code TUI in its pane after the session daemon restarts.
 --
--- Tern reopens `tern acp` and omp chats itself; a claude started with
--- `c --cli` is just a program in a shell pane, so a daemon restart (crash,
--- update it can't take in place) leaves a bare shell. `cly claude-tern-pane`
--- (a Claude SessionStart/SessionEnd hook) keeps one record per pane running
--- such a claude in ~/.local/state/cly/tern-claude/<TERN_PANE>.json. When the
--- daemon spawns that pane's shell again (same pane id), this hook has fish
--- run `cly claude --cli [flags] --resume <session>` at its first prompt, or
--- the original `cly claude --cli [flags] [args]` when the session was never
--- saved. The line is typed and executed at the prompt (not run by `-C`) so
--- Tern sees the command, names the tab after it and shows its program icon;
--- it starts with `c` when fish has that function (the usual alias).
+-- Tern reopens `tern acp` and omp chats itself; a claude started in a shell is
+-- just a program there, so a daemon restart (crash, update it can't take in
+-- place) leaves a bare shell. A Claude Code SessionStart/SessionEnd hook (for
+-- example `cly claude-tern-pane`) keeps one record per pane in the configured
+-- `records` folder: <records>/<TERN_PANE>.json. When the daemon spawns that
+-- pane's shell again (same pane id), this hook has fish run the configured
+-- `resume` command at its first prompt, or `replay` when the session was never
+-- saved (lib/restore.luau). The line is typed at the prompt rather than run by
+-- `-C`, so Tern sees the command, names the tab after it and shows its icon.
+--
+-- Settings: `claude-cli-restore` in ~/.config/tern-yuri-plugins/config.yaml,
+-- read at each spawn. Without `records` nothing is restored.
 
-local DIR = (tern.getenv("HOME") or "") .. "/.local/state/cly/tern-claude/"
+local config = require("./lib/config")
+local restore = require("./lib/restore")
 
--- fish single quotes: only \ and ' need escaping.
-local function quote(s)
-    return "'" .. string.gsub(string.gsub(s, "\\", "\\\\"), "'", "\\'") .. "'"
+local HOME = tern.getenv("HOME") or ""
+
+local settings = config.reader({
+	getenv = tern.getenv,
+	exists = tern.fs.exists,
+	read = tern.fs.read,
+	warn = function(msg: string)
+		tern.log.warn(msg)
+	end,
+})
+
+local function record(dir: string, pane: string): restore.Record?
+	local path = dir .. "/" .. pane .. ".json"
+	if not tern.fs.exists(path) then
+		return nil
+	end
+	local ok, rec = pcall(function(): any
+		return restore.record(tern.json.decode(tern.fs.read(path, 65536)))
+	end)
+	return if ok then rec else nil
 end
 
-local function record(pane)
-    local path = DIR .. pane .. ".json"
-    if not tern.fs.exists(path) then return nil end
-    local ok, rec = pcall(function() return tern.json.decode(tern.fs.read(path, 65536)) end)
-    if not ok or type(rec) ~= "table" then return nil end
-    if type(rec.session_id) ~= "string" or not string.match(rec.session_id, "^[%w%-]+$") then return nil end
-    return rec
-end
-
-tern.on("spawn", function(spec)
-    local pane = spec.env.TERN_PANE
-    if not pane or not string.match(pane, "^%d+$") then return spec end
-    -- `-C` (init command, then interactive) is fish's; other shells keep a plain prompt.
-    if string.match(spec.program, "[^/]+$") ~= "fish" then return spec end
-    local rec = record(pane)
-    if not rec then return spec end
-
-    local words = {}
-    local flags = type(rec.flags) == "table" and rec.flags or { "--cli" }
-    for _, f in ipairs(flags) do
-        if type(f) == "string" and string.match(f, "^%-%-[%w%-]+$") then table.insert(words, f) end
-    end
-    -- claude writes a session's transcript at its first message; without one
-    -- (nothing sent yet, e.g. a fresh `--fork-session`) `--resume <id>` finds
-    -- no conversation, so the original claude args are replayed instead.
-    local resumable = type(rec.transcript_path) ~= "string" or rec.transcript_path == ""
-        or tern.fs.exists(rec.transcript_path)
-    if resumable then
-        table.insert(words, "--resume")
-        table.insert(words, rec.session_id)
-    elseif type(rec.args) == "table" then
-        for _, a in ipairs(rec.args) do
-            if type(a) == "string" then table.insert(words, quote(a)) end
-        end
-    end
-    local rest = table.concat(words, " ")
-    local init = ""
-    if type(rec.cwd) == "string" and rec.cwd ~= "" and tern.fs.exists(rec.cwd) then
-        init = "cd " .. quote(rec.cwd) .. "; "
-    end
-    init = init
-        .. "function __cly_tern_restore --on-event fish_prompt; functions -e __cly_tern_restore; "
-        .. "if functions -q c; commandline -r " .. quote("c " .. rest) .. "; "
-        .. "else; commandline -r " .. quote("cly claude " .. rest) .. "; end; "
-        .. "commandline -f execute; end"
-
-    local args = {}
-    for _, a in ipairs(spec.args) do table.insert(args, a) end
-    table.insert(args, "-C")
-    table.insert(args, init)
-    spec.args = args
-    return spec
+tern.on("spawn", function(spec: SpawnSpec): SpawnSpec
+	local pane = spec.env.TERN_PANE
+	if not pane or not string.match(pane, "^%d+$") then
+		return spec
+	end
+	-- `-C` (init command, then interactive) is fish's; other shells keep a plain prompt.
+	if string.match(spec.program, "[^/]+$") ~= "fish" then
+		return spec
+	end
+	local cfg = settings.section("claude-cli-restore", restore.DEFAULTS) :: any
+	if cfg.records == "" then
+		return spec
+	end
+	local rec = record(config.expand(cfg.records, HOME), pane)
+	if not rec then
+		return spec
+	end
+	local line = restore.command(rec, cfg, tern.fs.exists)
+	local cwd = if type(rec.cwd) == "string" and rec.cwd ~= "" and tern.fs.exists(rec.cwd) then rec.cwd else nil
+	local args = table.clone(spec.args)
+	table.insert(args, "-C")
+	table.insert(args, restore.init(line, cwd))
+	spec.args = args
+	return spec
 end)

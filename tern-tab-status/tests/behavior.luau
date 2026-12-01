@@ -79,6 +79,7 @@ local function runtime(e)
         local api = {
             json = {null = null, decode = function(value) return value end}, kv = e.kv,
             getenv = function(name) return if name == "HOME" then "/home/test" else nil end,
+            log = {warn = function(msg) self.warnings = (self.warnings or 0) + 1; self.last_warning = msg end},
             fs = {
                 exists = function(path) return self.files[path] ~= nil end,
                 read = function(path) return assert(self.files[path], "Missing file " .. path) end,
@@ -528,8 +529,11 @@ local function claude_file(r, panes, age_ms)
 end
 local function has(css, needle) return string.find(css, needle, 1, true) ~= nil end
 
-test("claude executables and claude command lines identify Claude Code panes", function()
-    for _, program in ipairs({"c", "claude", "/Users/me/.local/bin/claude", "headroom", "tclaude"}) do
+local CONFIG_FILE = "/home/test/.config/tern-yuri-plugins/config.yaml"
+local CLY_CONFIG = "claude:\n  programs: [c, claude, headroom]\n  command_prefixes: [c, claude]\n"
+
+test("without a config, only claude counts as Claude Code", function()
+    for _, program in ipairs({"claude", "/Users/me/.local/bin/claude"}) do
         local r = runtime()
         local pane = r:add(1, program)
         pane.alert = true
@@ -538,18 +542,65 @@ test("claude executables and claude command lines identify Claude Code panes", f
         r:tick()
         equal(read(r, pane), true, "Supported executable " .. program)
     end
+    for _, program in ipairs({"c", "headroom", "tclaude"}) do
+        local r = runtime()
+        local pane = r:add(1, program)
+        pane.alert = true
+        r:focus(pane)
+        r:tick()
+        equal(read(r, pane), nil, "Wrapper " .. program .. " needs the config")
+    end
+    local r = runtime()
+    local pane, exact = r:add(1, "/opt/homebrew/bin/fish")
+    pane.running = {line = "claude --resume abc", ms = 10}
+    r:tick()
+    assert(has(r.css, 'data-pane="' .. exact .. '"'), "Shell running claude is styled")
+    pane.running = {line = "c --cli", ms = 10}
+    r:tick()
+    equal(has(r.css, 'data-pane="' .. exact .. '"'), false, "c needs the config")
+end)
+
+test("the config's programs and command prefixes identify Claude Code panes", function()
+    for _, program in ipairs({"c", "claude", "headroom"}) do
+        local r = runtime()
+        r.files[CONFIG_FILE] = CLY_CONFIG
+        local pane = r:add(1, program)
+        pane.alert = true
+        r:focus(pane)
+        r:tick()
+        equal(read(r, pane), true, "Configured executable " .. program)
+    end
     for _, line in ipairs({"c --cli", "claude --resume abc", "c"}) do
         local r = runtime()
+        r.files[CONFIG_FILE] = CLY_CONFIG
         local pane, exact = r:add(1, "/opt/homebrew/bin/fish")
         pane.running = {line = line, ms = 10}
         r:tick()
         assert(has(r.css, 'data-pane="' .. exact .. '"'), "Shell running " .. line .. " is styled")
     end
     local r = runtime()
+    r.files[CONFIG_FILE] = CLY_CONFIG
     local pane, exact = r:add(1, "/opt/homebrew/bin/fish")
     pane.running = {line = "cat claude.txt", ms = 10}
     r:tick()
     equal(has(r.css, 'data-pane="' .. exact .. '"'), false, "Other commands mentioning claude stay unstyled")
+end)
+
+test("config edits apply on the next refresh, and a broken config warns and keeps defaults", function()
+    local r = runtime()
+    local pane, exact = r:add(1, "c")
+    r:tick()
+    equal(has(r.css, 'data-pane="' .. exact .. '"'), false, "c unknown without config")
+    r.files[CONFIG_FILE] = CLY_CONFIG
+    r:tick()
+    assert(has(r.css, 'data-pane="' .. exact .. '"'), "c known after the edit, no reload")
+    r.files[CONFIG_FILE] = "claude:\n  programs: [c\n"
+    r:tick()
+    equal(has(r.css, 'data-pane="' .. exact .. '"'), false, "Broken config falls back to defaults")
+    equal(r.warnings, 1, "One warning")
+    assert(string.find(r.last_warning, "line 2", 1, true), "Warning names the line")
+    r:tick()
+    equal(r.warnings, 1, "Not repeated on every refresh")
 end)
 
 test("claude-state panes are supported whatever the pane program", function()

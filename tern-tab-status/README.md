@@ -22,11 +22,21 @@ tab's own color.
 
 - `omp` and `pi`, as upstream: pi's working dot waits for the daemon's
   progress flag (`tern inspect --json`).
-- **Claude Code**: a pane whose program is `c`, `claude`, `headroom` or
-  `tclaude`, or a shell running `c …` / `claude …`, or any pane the
-  [claude-state](https://github.com/yurifrl/tern-yuri-plugins/blob/main/claude-state/CONTRACT.md) plugin publishes. With
-  claude-state installed, the blue and yellow dots follow Claude Code's own
-  status (`busy`, `waiting`, `idle`); without it, they follow Tern's.
+- **Claude Code**: any pane the
+  [claude-state](https://github.com/yurifrl/tern-yuri-plugins/blob/main/claude-state/CONTRACT.md)
+  plugin publishes, plus panes recognised by name. By default only the
+  `claude` program, or a shell running `claude …`, counts; wrappers are
+  listed in the bundle's config file, read on every refresh:
+
+  ```yaml
+  # ~/.config/tern-yuri-plugins/config.yaml
+  claude:
+    programs: [c, claude, headroom]   # pane programs that are Claude Code
+    command_prefixes: [c, claude]     # first word of a shell's command line
+  ```
+
+  With claude-state installed, the blue and yellow dots follow Claude Code's
+  own status (`busy`, `waiting`, `idle`); without it, they follow Tern's.
 
 ## Commands
 

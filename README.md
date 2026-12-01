@@ -1,13 +1,13 @@
 # tern-yuri-plugins
 
 My [Tern](https://stencil.so/tern) plugins in one package. The root plugin
-installs the five it ships; each one also installs on its own.
+installs the four it ships; each one also installs on its own. Settings live in
+one file, [`config.yaml`](#configuration).
 
 | Plugin | What it does |
 | --- | --- |
 | [`claude-state`](claude-state/CONTRACT.md) | Publishes what each Claude Code TUI in a Tern pane is doing (working, waiting, idle, last message) to a shared file. The data source for the two below. |
-| [`claude-cli-restore`](claude-cli-restore/host.luau) | Resumes a `c --cli` Claude Code TUI in its pane after the session daemon restarts, and gives Claude panes the Anthropic icon. Uses `cly`'s per-pane records. |
-| [`claude`](claude/window.luau) | Palette commands **New Claude chat**, **New Codex chat** and **Continue last …**: `tclaude`/`tcodex` from [tern-agents-ui](https://github.com/saanuregh/tern-agents-ui) beside the focused pane. |
+| [`claude-cli-restore`](claude-cli-restore/host.luau) | Resumes a Claude Code TUI in its pane after the session daemon restarts, and gives Claude panes the Anthropic icon. Reads per-pane records a Claude Code hook writes (e.g. `cly claude-tern-pane`); the resume command is configured. |
 | [`tern-tab-status`](tern-tab-status/README.md) | Tab status dots for agent panes. Fork of [yoyooyooo/tern-tab-status](https://github.com/yoyooyooo/tern-tab-status) that adds **Claude Code**. |
 | [`chirp`](chirp/README.md) | A short robot beep when an agent finishes or needs you. Fork of [Noctivoro/tern-chirp](https://github.com/Noctivoro/tern-chirp) that adds **Claude Code**. |
 
@@ -33,6 +33,35 @@ Both fall back to their upstream behavior when `claude-state` is not running
 (file missing or more than 15 s old). No Claude Code hooks or settings are
 needed.
 
+## Configuration
+
+One file for the whole bundle, `~/.config/tern-yuri-plugins/config.yaml`
+(`TERN_YURI_PLUGINS_CONFIG` overrides the path), one section per plugin. Every
+key is optional; without the file the plugins run on generic defaults (plain
+`claude`, restore off). A child installed on its own reads the same file.
+
+```yaml
+claude:                        # tern-tab-status, and claude-cli-restore's icons
+  programs: [c, claude, headroom]      # pane programs that are Claude Code   (default: [claude])
+  command_prefixes: [c, claude]        # first word of a shell command line    (default: [claude])
+
+claude-cli-restore:
+  records: ~/.local/state/cly/tern-claude   # where the hook writes <pane>.json (default: none = off)
+  resume: "c {flags} --resume {session}"    # default: claude {flags} --resume {session}
+  replay: "c {flags} {args}"                # no transcript yet; default: claude {flags} {args}
+  default_flags: [--cli]                    # when a record has no flags      (default: [])
+```
+
+- tab-status reads it on every refresh and claude-cli-restore at every pane
+  spawn, so edits apply at once; the Anthropic icons are set at load (reload
+  plugins after changing `claude.programs`).
+- A wrong type or unknown key is logged (`tern.log`, once per change) and that
+  key keeps its default; a file that doesn't parse is logged with its line and
+  the defaults apply. The plugins never fail on a bad config.
+- The reader (`shared/yaml.luau`) takes a YAML subset: maps, block and flow
+  lists, flow maps, quoted and plain scalars, comments. No anchors, tags or
+  multi-line strings.
+
 ## Install
 
 Everything, from the root:
@@ -46,7 +75,7 @@ One at a time:
 ```sh
 tern plugin install github.com/yurifrl/tern-yuri-plugins/claude-state
 tern plugin install github.com/yurifrl/tern-yuri-plugins/chirp
-# … claude-cli-restore, claude, tern-tab-status
+# … claude-cli-restore, tern-tab-status
 ```
 
 While developing: `tern plugin link /path/to/tern-yuri-plugins` (and link a
@@ -90,7 +119,9 @@ npm test         # every plugin's checks
 | Check | Covers |
 | --- | --- |
 | `test/run.luau` | the root's install decisions (`lib/bundle.luau`) |
+| `shared/test.luau` | the YAML reader and config loader; `scripts/sync-shared.sh --check` keeps the plugins' copies identical |
 | `claude-state/test/run.luau` | status mapping, pid→pane parsing, session picking, transcript reading |
+| `claude-cli-restore/test/run.luau` | resume/replay command building from records and config |
 | `chirp/test/run.luau` | upstream's synth/voice checks, plus merging Claude panes into the agent list |
 | `tern-tab-status/tests/behavior.luau` | upstream's behavior scenarios, plus Claude detection and dots |
 
@@ -103,5 +134,5 @@ a fake `tern`. Check them in an editor with luau-lsp and the types
 
 ## Credits
 
-`tern-tab-status` © yoyooyooo, `chirp` © Nicholas DiMoro, `tclaude`/`tcodex`
-© saanuregh, all MIT; their licenses sit in their folders.
+`tern-tab-status` © yoyooyooo and `chirp` © Nicholas DiMoro, both MIT; their
+licenses sit in their folders.

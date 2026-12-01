@@ -6,7 +6,7 @@
 local M = {}
 
 -- In install order: claude-state first, since tab-status and chirp read it.
-M.BUNDLED = { "claude-state", "claude-cli-restore", "claude", "tern-tab-status", "chirp" }
+M.BUNDLED = { "claude-state", "claude-cli-restore", "tern-tab-status", "chirp" }
 
 export type Facts = {
 	name: string,

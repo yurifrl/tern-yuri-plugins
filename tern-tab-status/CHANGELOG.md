@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (Yuri's fork)
+
+- The names that mark a pane as Claude Code come from `claude.programs` and
+  `claude.command_prefixes` in `~/.config/tern-yuri-plugins/config.yaml`
+  (default: `claude` only), read on every refresh. `c`, `headroom` and
+  `tclaude` are no longer built in.
+
 ## 0.3.0 (Yuri's fork)
 
 - Claude Code panes get status dots: `c`, `claude`, `headroom` and `tclaude`
