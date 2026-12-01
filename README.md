@@ -62,7 +62,8 @@ claude-restore:
   records: ~/.local/state/cly/tern-claude   # where the hook writes <pane>.json (default: none, restore off)
   resume: "c {flags} --resume {session}"    # default: claude {flags} --resume {session}
   replay: "c {flags} {args}"                # default: claude {flags} {args}
-  default_flags: [--cli]                    # when a record has no flags (default: [])
+  default_flags: []                         # when a record has no flags (default: [])
+  drop_flags: [--cli]                       # recorded flags never typed back (default: [])
 ```
 
 - `claude` and `claude-restore` are read when used, so edits apply at once.

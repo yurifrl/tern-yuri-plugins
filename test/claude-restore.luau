@@ -66,6 +66,18 @@ test("unknown placeholders vanish, literal text stays", function()
 	eq(restore.command(rec, cfg, yes), "headroom wrap claude --resume s-1", "unknown placeholder")
 end)
 
+test("drop_flags leaves out flags that are now the default", function()
+	local cfg = config.merge(restore.DEFAULTS, {
+		resume = "c {flags} --resume {session}",
+		replay = "c {flags} {args}",
+		drop_flags = { "--cli" },
+	}) :: any
+	local rec = assert(restore.record({ session_id = "s-1", flags = { "--cli", "--yolo" }, args = { "-r" } }))
+	eq(restore.command(rec, cfg, yes), "c --yolo --resume s-1", "--cli dropped, others kept")
+	local cly = assert(restore.record({ session_id = "s-1", transcript_path = "/gone", flags = { "--cli" }, args = { "-r" } }))
+	eq(restore.command(cly, cfg, no), "c '-r'", "replay without --cli")
+end)
+
 test("fish init cds, then types and runs the line once", function()
 	local init = restore.init("c --cli --resume s-1", "/w/it's here")
 	eq(string.sub(init, 1, 20), "cd '/w/it\\'s here'; ", "quoted cd")

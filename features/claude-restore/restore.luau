@@ -6,7 +6,8 @@
 -- `cly claude-tern-pane`) is { session_id, transcript_path, cwd, flags, args }.
 -- The config's `resume` / `replay` templates turn it into a command line:
 --   {session}  the session id (letters, digits and dashes only)
---   {flags}    the record's flags (`--word` only), else `default_flags`
+--   {flags}    the record's flags (`--word` only), else `default_flags`;
+--              any in `drop_flags` left out (a flag that is now the default)
 --   {args}     the record's original arguments, fish-quoted (replay only)
 
 local M = {}
@@ -16,6 +17,7 @@ export type Config = {
 	resume: string,
 	replay: string,
 	default_flags: { string },
+	drop_flags: { string },
 }
 
 -- No cly-specific behaviour without a config: plain `claude`, and no records
@@ -25,6 +27,7 @@ M.DEFAULTS = {
 	resume = "claude {flags} --resume {session}",
 	replay = "claude {flags} {args}",
 	default_flags = {} :: { string },
+	drop_flags = {} :: { string },
 }
 
 export type Record = {
@@ -63,9 +66,13 @@ end
 --- original arguments are replayed instead.
 function M.command(rec: Record, cfg: Config, exists: (string) -> boolean): string
 	local flags: { string } = {}
+	local drop: { [string]: boolean } = {}
+	for _, f in cfg.drop_flags or {} do
+		drop[f] = true
+	end
 	local source: { any } = if type(rec.flags) == "table" then rec.flags :: { any } else cfg.default_flags
 	for _, f in source do
-		if type(f) == "string" and string.match(f, "^%-%-[%w%-]+$") then
+		if type(f) == "string" and string.match(f, "^%-%-[%w%-]+$") and not drop[f] then
 			table.insert(flags, f)
 		end
 	end
