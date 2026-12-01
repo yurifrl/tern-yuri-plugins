@@ -86,6 +86,7 @@ the agent's last message to TypeSafe.
 | --- | --- |
 | Yuri Plugins: Show features | Which features are running, and whether that matches config.yaml |
 | Yuri Plugins: Reload | Reloads the plugin, applying `features` |
+| Claude Restore: Show last restores | What the restore hook decided for the last shells that started |
 | New OMP Tab / New Pi Tab | Start that agent in a new tab |
 | Tab Status: Pause / Resume | Hide or show the dots |
 | Tab Status: Disable / Enable Sweep Effects | Tern's running-tab shimmer |
