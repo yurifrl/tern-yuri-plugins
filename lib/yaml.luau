@@ -9,9 +9,6 @@
 --
 -- Not supported: anchors/aliases, tags, multi-line strings (`|`, `>`),
 -- multiple documents, complex keys. Errors name the line.
---
--- Source of truth: shared/yaml.luau at the repo root; scripts/sync-shared.sh
--- copies it into each plugin's lib/. Edit it there only.
 
 local M = {}
 

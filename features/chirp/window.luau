@@ -107,14 +107,14 @@ local function play_next()
 	})
 	local argv = player(path)
 	if not argv then
-		tern.log.warn("chirp: no audio player for", tern.runtime.os)
+		tern.log.warn("no audio player for", tern.runtime.os)
 		return
 	end
 	playing = true
 	tern.process.run(argv, { timeout_ms = 10000 }, function(res: ProcessResult)
 		playing = false
 		if res.status ~= 0 then
-			tern.log.warn("chirp: player exited", res.status, res.stderr)
+			tern.log.warn("player exited", res.status, res.stderr)
 		end
 		play_next()
 	end)
@@ -182,7 +182,7 @@ local function judge(turn: director.Turn, cb: (voice.Reading) -> ())
 						cb(reading)
 						return
 					end
-					tern.log.warn("chirp: malformed Jev answer")
+					tern.log.warn("malformed Jev answer")
 				elseif retry and (res.status == 429 or res.status == 503 or res.status == 529) then
 					-- TypeSafe answers 529 when overloaded; one quick retry.
 					tern.timer(300, function()
@@ -190,7 +190,7 @@ local function judge(turn: director.Turn, cb: (voice.Reading) -> ())
 					end)
 					return
 				else
-					tern.log.warn("chirp: Jev request failed", res.status, res.error or "")
+					tern.log.warn("Jev request failed", res.status, res.error or "")
 				end
 				cb(director.fallback(turn))
 			end)
@@ -239,7 +239,7 @@ local function with_claude(blocks: { AgentBlock }): { AgentBlock }
 	return claude.merge(blocks :: any, claude_lib.panes(ctx.shared)) :: any
 end
 
-local function tick(cx: WindowCx)
+local function watch(cx: WindowCx)
 	local ok, list = pcall(function()
 		return with_claude(cx.agents:list())
 	end)
@@ -270,7 +270,16 @@ local function tick(cx: WindowCx)
 		end
 		primed = true
 	else
-		tern.log.warn("chirp: agents:list failed", list)
+		tern.log.warn("agents:list failed", list)
+	end
+end
+
+local function tick(cx: WindowCx)
+	-- Any failure (a kv read raising mid-write, say) skips this look only: the
+	-- next is always scheduled.
+	local ok, err = pcall(watch, cx)
+	if not ok then
+		tern.log.warn("watch failed", err)
 	end
 	tern.timer(POLL_MS, function(next_cx: WindowCx?)
 		if next_cx then

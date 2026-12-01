@@ -84,12 +84,21 @@ the agent's last message to TypeSafe.
 
 | Command | Does |
 | --- | --- |
-| Yuri Plugins: Show features | Which features are on, and the config path |
+| Yuri Plugins: Show features | Which features are running, and whether that matches config.yaml |
 | Yuri Plugins: Reload | Reloads the plugin, applying `features` |
 | New OMP Tab / New Pi Tab | Start that agent in a new tab |
 | Tab Status: Pause / Resume | Hide or show the dots |
 | Tab Status: Disable / Enable Sweep Effects | Tern's running-tab shimmer |
 | Chirp: Mute or unmute, Say the focused agent's last turn, Replay, What did that chirp mean?, Louder, Softer | Chirp's voice |
+
+## Upgrading from the separate plugins
+
+Remove `chirp`, `tern-tab-status`, `claude-cli-restore`, `claude-state` and
+the old bundle root (`tern plugin remove <id>`) or every dot and beep happens
+twice. Command ids are now `plugin.tern-yuri-plugins.<feature>-<id>` (for
+example `…tab-status-pause`), so keybindings to the old ids need updating; the
+old plugins' saved settings (chirp volume and mute, tab-status pause and sweep)
+are not carried over.
 
 ## Layout
 
@@ -109,8 +118,10 @@ Each feature half is a module returning `function(tern, ctx)`. The `tern` it
 gets is scoped by `lib/features.luau`: its kv keys, command ids and CSS
 sheets carry the feature's name, its `tern.on` handlers share one dispatcher
 per event with the other features, and `tern.plugin.dir` is its own folder.
-`ctx.config` is the config reader and `ctx.shared` is the kv features use to
-talk to each other (claude-state publishes `claude-panes` there).
+`ctx.config` is the config reader and `ctx.shared` is how features talk to
+each other: one JSON file per key under the plugin's data folder, kept out of
+`kv.json` (claude-state publishes `claude-panes` there; each half records which
+features it started, for **Show features**).
 
 ## Develop
 

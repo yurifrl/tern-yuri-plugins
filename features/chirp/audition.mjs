@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders every preset mood in presets.luau to WAV files and, with
 // --play, plays them in turn: a way to hear Chirp without waiting for an agent.
-//   node bin/audition.mjs [--out DIR] [--play]
+//   node features/chirp/audition.mjs [--out DIR] [--play]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

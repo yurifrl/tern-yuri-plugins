@@ -131,7 +131,7 @@ local function text_of(content: any): string?
 	return if #parts > 0 then table.concat(parts, "\n") else nil
 end
 
--- Longest last_message published: readers cap the shared file's size, and
+-- Longest last_message published: it keeps the snapshot small, and
 -- Chirp sends only ~900 characters on anyway.
 M.MAX_MESSAGE = 4000
 

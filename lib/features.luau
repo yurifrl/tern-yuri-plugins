@@ -14,7 +14,7 @@
 --   plugin    .dir is the feature's folder; .data and the rest are the plugin's
 -- Everything else is Tern's own API. `ctx` carries what the root shares:
 --   ctx.config   the config.yaml reader (lib/config.luau)
---   ctx.shared   kv for data features exchange, stored as "shared.<key>"
+--   ctx.shared   data features exchange: get/set, one file per key (M.shared)
 
 local M = {}
 
@@ -51,6 +51,7 @@ function M.bus(tern: any): Bus
 			list = { fn }
 			handlers[event] = list
 			if event == "spawn" then
+				-- Each handler gets the last one's spec; nil leaves it as is.
 				tern.on(event, function(spec: any, ...: any): any
 					for _, h in list :: { (...any) -> any } do
 						local ok, result = pcall(h, spec, ...)
@@ -62,14 +63,35 @@ function M.bus(tern: any): Bus
 					end
 					return spec
 				end)
-			else
-				tern.on(event, function(...: any)
+			elseif event == "reopen" then
+				-- A handler returns the command to run instead; the next sees it as ev.command.
+				tern.on(event, function(ev: any, ...: any): any
+					local command: any = nil
 					for _, h in list :: { (...any) -> any } do
-						local ok, err = pcall(h, ...)
+						local ok, result = pcall(h, ev, ...)
 						if not ok then
-							tern.log.error("yuri-plugins: " .. event .. " handler failed", err)
+							tern.log.error("yuri-plugins: reopen handler failed", result)
+						elseif result ~= nil then
+							command = result
+							ev.command = result
 						end
 					end
+					return command
+				end)
+			else
+				-- The first truthy result (an action handler's "consumed") is returned;
+				-- for *_action events the remaining handlers are skipped.
+				local consumes = string.sub(event, -7) == "_action"
+				tern.on(event, function(...: any): any
+					for _, h in list :: { (...any) -> any } do
+						local ok, result = pcall(h, ...)
+						if not ok then
+							tern.log.error("yuri-plugins: " .. event .. " handler failed", result)
+						elseif result and consumes then
+							return result
+						end
+					end
+					return nil
 				end)
 			end
 		end,
@@ -77,14 +99,40 @@ function M.bus(tern: any): Bus
 	return self
 end
 
---- Raw kv under "shared.": what one feature publishes for others.
+--- What one feature publishes for others: one JSON file per key under
+--- <plugin data>/shared/, kept out of kv.json so a busy publisher doesn't
+--- share a file with every window's writes. A read that fails (a write in
+--- progress) returns the last good value; a missing file is nil.
 function M.shared(tern: any): any
+	local dir = tern.plugin.data .. "/shared"
+	local last: { [string]: any } = {}
+	local function path(key: string): string
+		return dir .. "/" .. key .. ".json"
+	end
 	return {
 		get = function(key: string): any
-			return tern.kv.get("shared." .. key)
+			local ok, value = pcall(function(): any
+				local p = path(key)
+				if not tern.fs.exists(p) then
+					return nil
+				end
+				return tern.json.decode(tern.fs.read(p, 1048576))
+			end)
+			if ok then
+				last[key] = value
+			end
+			return last[key]
 		end,
 		set = function(key: string, value: any)
-			tern.kv.set("shared." .. key, value)
+			local ok, err = pcall(function()
+				if not tern.fs.exists(dir) then
+					tern.fs.mkdir(dir)
+				end
+				tern.fs.write(path(key), tern.json.encode(value))
+			end)
+			if not ok then
+				tern.log.warn("yuri-plugins: writing shared " .. key .. " failed", err)
+			end
 		end,
 	}
 end
@@ -149,6 +197,7 @@ function M.start(tern: any, halves: { [string]: Half }, enabled: { [string]: any
 			if ok then
 				table.insert(started, name)
 			else
+				-- Handlers or timers it set up before failing stay live until a reload.
 				tern.log.error("yuri-plugins: feature " .. name .. " failed to start", err)
 			end
 		end

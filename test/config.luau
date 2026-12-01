@@ -1,4 +1,4 @@
--- Checks for shared/yaml.luau and shared/config.luau: `luau shared/test.luau`.
+-- Checks for lib/yaml.luau and lib/config.luau (run by test/run.luau).
 local yaml = require("../lib/yaml")
 local config = require("../lib/config")
 
@@ -30,7 +30,7 @@ claude:
   command_prefixes:
     - c
     - "claude"
-claude-cli-restore:
+claude-restore:
   records: ~/.local/state/cly/tern-claude
   resume: "c {flags} --resume {session}"
   replay: 'c {flags} {args}'
@@ -38,10 +38,10 @@ claude-cli-restore:
 ]])
 	eq(d.claude.programs[3], "headroom", "flow list")
 	eq(d.claude.command_prefixes[2], "claude", "block list, quoted")
-	eq(d["claude-cli-restore"].records, "~/.local/state/cly/tern-claude", "plain string with ~ and /")
-	eq(d["claude-cli-restore"].resume, "c {flags} --resume {session}", "double quoted")
-	eq(d["claude-cli-restore"].replay, "c {flags} {args}", "single quoted")
-	eq(d["claude-cli-restore"].default_flags[1], "--cli", "flow list of a dashed word")
+	eq(d["claude-restore"].records, "~/.local/state/cly/tern-claude", "plain string with ~ and /")
+	eq(d["claude-restore"].resume, "c {flags} --resume {session}", "double quoted")
+	eq(d["claude-restore"].replay, "c {flags} {args}", "single quoted")
+	eq(d["claude-restore"].default_flags[1], "--cli", "flow list of a dashed word")
 end)
 
 test("yaml: scalars", function()

@@ -1,6 +1,6 @@
 -- Behavior scenarios for features/tab-status (upstream yoyooyooo/tern-tab-status's,
 -- plus Claude Code). Each half runs against a fake `tern`, unscoped, so kv keys
--- here are the feature's own ("read:<pane>"); shared data is "shared.<key>".
+-- here are the feature's own ("read" marks); shared data lives in files under plugin.data/shared.
 local config = require("../lib/config")
 local features = require("../lib/features")
 local tab_host = require("../features/tab-status/host")
@@ -17,8 +17,18 @@ local function context(api)
         shared = features.shared(api),
     }
 end
-local function load_host_plugin(api) tab_host(api, context(api)) end
-local function load_window_plugin(api) tab_window(api, context(api)) end
+-- `scoped`: run the half through the real loader (lib/features.luau), as Tern
+-- does, so its kv keys, command ids and css names carry "tab-status".
+local function run_half(half, api, scoped)
+    if scoped then
+        local view = features.scope(api, "tab-status", "/plugin/features/tab-status", features.bus(api))
+        half(view, context(api))
+    else
+        half(api, context(api))
+    end
+end
+local function load_host_plugin(api, scoped) run_half(tab_host, api, scoped) end
+local function load_window_plugin(api, scoped) run_half(tab_window, api, scoped) end
 
 local cases = 0
 local function equal(actual, expected, label)
@@ -37,8 +47,8 @@ local function clone(value)
     return copy
 end
 
-local function environment(store)
-    local e = {store = store or {}, native = {}, handlers = {}}
+local function environment(store, scoped)
+    local e = {store = store or {}, native = {}, handlers = {}, scoped = scoped}
     local function get(key) return clone(e.store[key]) end
     local function set(key, value)
         e.store[key] = clone(value)
@@ -46,13 +56,14 @@ local function environment(store)
     e.kv = {get = get, set = set}
     load_host_plugin({
         kv = e.kv,
+        plugin = {data = "/data"},
         pane = {list = function() return clone(e.native) end},
         on = function(name, fn) e.handlers[name] = fn end,
         timer = function(ms, fn)
             e.host_timer = {ms = ms, fn = fn}
             return {cancel = function() end}
         end,
-    })
+    }, scoped)
     function e:tick_host()
         local timer = self.host_timer
         assert(timer, "Host refresh scheduled")
@@ -102,11 +113,13 @@ local function runtime(e)
             json = {null = null, decode = function(value) return value end}, kv = e.kv,
             getenv = function(name) return if name == "HOME" then "/home/test" else nil end,
             log = {warn = function(msg) self.warnings = (self.warnings or 0) + 1; self.last_warning = msg end},
+            plugin = {data = "/data"},
             fs = {
                 exists = function(path) return self.files[path] ~= nil end,
                 read = function(path) return assert(self.files[path], "Missing file " .. path) end,
             },
-            css = function(_, css)
+            css = function(name, css)
+                self.css_name = name
                 self.css = css
                 self.css_calls += 1
             end,
@@ -122,7 +135,7 @@ local function runtime(e)
         api.process = {run = function(_, _, callback)
             self.inspect_callback = callback
         end}
-        load_window_plugin(api)
+        load_window_plugin(api, e.scoped)
     end
     function r:tick()
         local timer = self.timer
@@ -151,7 +164,7 @@ local function runtime(e)
     r:boot()
     return r
 end
-local function read(r, pane) return r.store["read:" .. tostring(pane.pane)] end
+local function read(r, pane) return (r.store["read"] or {})[tostring(pane.pane)] end
 local function tab_fixture(color, store)
     local r = runtime(environment(store))
     local tab = {id = 7, session = 4, color = color}
@@ -365,7 +378,7 @@ test("new native panes and old OMP shells become eligible on refresh", function(
     r.surfaces[exact] = {surface = {role = "omp.session"}}
     r:tick()
     equal(read(r, pane), true, "Old OMP shell identified after surface appears")
-    equal(r.store["read:" .. exact], nil, "Read uses event SDK ID rather than native ID")
+    equal((r.store["read"] or {})[exact], nil, "Read uses event SDK ID rather than native ID")
 end)
 
 test("direct executable basenames identify OMP and Pi without surfaces", function()
@@ -503,7 +516,7 @@ test("both failed launch commands restore settings and propagate failure", funct
 end)
 
 local function claude_file(r, panes, age_ms)
-    r.store["shared.claude-panes"] = {version = 1, updated = os.time() * 1000 - (age_ms or 0), panes = panes}
+    r.files["/data/shared/claude-panes.json"] = {version = 1, updated = os.time() * 1000 - (age_ms or 0), panes = panes}
 end
 local function has(css, needle) return string.find(css, needle, 1, true) ~= nil end
 
@@ -644,6 +657,42 @@ test("a stale or missing claude-state file falls back to Tern's own status", fun
         r:tick()
         assert(has(r.css, '.tn-dk-c[data-pane="' .. exact .. "\"][data-st='working']::after{display:block"), "Native working status trusted")
     end
+end)
+
+test("read marks are pruned to panes that still exist", function()
+    local r = runtime()
+    local pane = r:add(1)
+    r:focus(pane)
+    r:event("focus")
+    equal(read(r, pane), true, "Viewed")
+    r.store["read"]["999"] = true
+    r:tick()
+    equal(r.store["read"]["999"], nil, "Closed pane's mark pruned")
+    equal(read(r, pane), true, "Live pane's mark kept")
+end)
+
+test("a refresh that raises still schedules the next one", function()
+    local r = runtime()
+    r:add(1)
+    r.cx.session.pane = function() error("kv mid-write") end
+    r:tick()
+    assert(r.timer and not r.timer.canceled, "Next refresh scheduled after a failure")
+end)
+
+test("under the real loader, keys, commands and css carry the feature name", function()
+    local r = runtime(environment(nil, true))
+    local pane = r:add(1, "claude")
+    assert(r.store["tab-status.native-panes"], "Host roster under tab-status.")
+    equal(r.store["native-panes"], nil, "No unprefixed roster")
+    r:focus(pane)
+    r:event("focus")
+    equal((r.store["tab-status.read"] or {})[tostring(pane.pane)], true, "Read mark under tab-status.")
+    r:tick()
+    equal(r.css_name, "tab-status-status", "Sheet named for the feature")
+    assert(r.commands["tab-status-pause"], "Command id prefixed")
+    r.files["/data/shared/claude-panes.json"] = {version = 1, updated = os.time() * 1000, panes = {["1"] = {state = "waiting_input"}}}
+    r:tick()
+    assert(string.find(r.css, "#e3c04b !important", 1, true), "Shared Claude snapshot reaches the scoped half")
 end)
 
 return cases

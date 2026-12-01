@@ -31,6 +31,22 @@ end
 local function optional(value)
     return if value == tern.json.null then nil else value
 end
+-- Read marks, one table under kv "read" keyed by the pane's event id (pruned in
+-- sync to the panes that still exist, so closed panes don't pile up).
+local function marks()
+    local ok, value = pcall(tern.kv.get, "read")
+    return if ok and type(value) == "table" then value else {}
+end
+local function is_read(pane_id)
+    return marks()[tostring(pane_id)] == true
+end
+local function set_read(pane_id, value)
+    local m = marks()
+    local key = tostring(pane_id)
+    if m[key] == (value or nil) then return end
+    m[key] = value or nil
+    tern.kv.set("read", m)
+end
 local function supported(cx, pane, exact, claude)
     if claude and claude[exact] then return "claude" end
     local program = optional(pane.program)
@@ -71,29 +87,31 @@ local function sync(cx, sampled)
     local has_pi = false
     local late = {}
     local claude = claude_lib.panes(ctx.shared)
+    local live, roster
     if tern.kv.get("enabled") ~= false then
         table.insert(rules, BASE)
         if tern.kv.get("disable_sweep") == true then table.insert(rules, DISABLE_SWEEP) end
-        for _, exact in ipairs(tern.kv.get("native-panes") or {}) do
+        live, roster = {}, tern.kv.get("native-panes") or {}
+        for _, exact in ipairs(roster) do
             local pane = cx.session:pane(exact)
+            if pane then live[tostring(pane.pane)] = true end
             local program = pane and supported(cx, pane, exact, claude)
             if program then
                 if program == "pi" then has_pi = true end
                 -- Claude's own status, when claude-state publishes it, beats the pane's busy flag.
                 local agent = if program == "claude" and claude then claude[exact] else nil
                 local agent_state = if type(agent) == "table" then agent.state else nil
-                local read_key = "read:" .. tostring(pane.pane)
                 -- Claude TUIs send no agent_finished, so a turn that ends while the pane is
                 -- unfocused clears its read mark here, as agent_finished does for agent blocks.
                 local before = claude_states[exact]
                 claude_states[exact] = agent_state
                 if before == "working" and agent_state ~= nil and agent_state ~= "working" and not pane.focused then
-                    tern.kv.set(read_key, nil)
+                    set_read(pane.pane, nil)
                 end
-                local read = tern.kv.get(read_key)
+                local read = is_read(pane.pane)
                 if pane.focused and pane.alert and not read then
                     read = true
-                    tern.kv.set(read_key, true)
+                    set_read(pane.pane, true)
                 end
                 local selector = ':is(#sidebar,#tabbar) .tn-dk-c[data-pane="' .. exact .. '"]'
                 local working = if program == "pi" then pi_working[exact] == true
@@ -115,6 +133,13 @@ local function sync(cx, sampled)
                 end
             end
         end
+    end
+    if live and #roster > 0 then
+        local m, changed = marks(), false
+        for key in pairs(m) do
+            if not live[key] then m[key] = nil; changed = true end
+        end
+        if changed then tern.kv.set("read", m) end
     end
     for _, rule in ipairs(late) do table.insert(rules, rule) end
     local css = table.concat(rules, "\n")
@@ -155,7 +180,9 @@ end
 tick = function(cx)
     pending = nil
     if not cx then return end
-    sync(cx)
+    -- A failed read (kv.json mid-write raises) must not end the poll.
+    local ok, err = pcall(sync, cx)
+    if not ok then tern.log.warn("refresh failed", err) end
     schedule(POLL_MS)
 end
 local function refresh(_, cx)
@@ -163,18 +190,18 @@ local function refresh(_, cx)
     schedule(POLL_MS)
 end
 tern.on("agent_finished", function(ev, cx)
-    tern.kv.set("read:" .. tostring(ev.pane), if cx.session:focused() == ev.pane then true else nil)
+    set_read(ev.pane, if cx.session:focused() == ev.pane then true else nil)
     sync(cx)
     schedule(POLL_MS)
 end)
 tern.on("focus", function(_, cx)
     local pane = cx.session:focused()
-    if pane then tern.kv.set("read:" .. tostring(pane), true) end
+    if pane then set_read(pane, true) end
     sync(cx)
     schedule(POLL_MS)
 end)
 tern.on("pane_closed", function(ev, cx)
-    tern.kv.set("read:" .. tostring(ev.pane), nil)
+    set_read(ev.pane, nil)
     refresh(ev, cx)
 end)
 tern.on("window_start", function(cx) refresh(nil, cx) end)

@@ -3,13 +3,9 @@
 --
 --   ~/.config/tern-yuri-plugins/config.yaml   (TERN_YURI_PLUGINS_CONFIG overrides)
 --
--- One top-level section per plugin (`claude`, `claude-cli-restore`, …). A
--- plugin installed alone finds the same file. Each read compares the file's
--- text with the last one and parses only on change, so callers may read on
--- every use and edits apply without a reload.
---
--- Source of truth: shared/config.luau at the repo root; scripts/sync-shared.sh
--- copies it into each plugin's lib/. Edit it there only.
+-- One top-level section per concern (`features`, `claude`, `claude-restore`).
+-- Each read compares the file's text with the last one and parses only on
+-- change, so callers may read on every use and edits apply without a reload.
 
 local yaml = require("./yaml")
 

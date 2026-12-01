@@ -1,5 +1,5 @@
 --!strict
--- What claude-cli-restore types into a respawned pane: pure, so test/run.luau
+-- What claude-restore types into a respawned pane: pure, so test/claude-restore.luau
 -- checks it without Tern.
 --
 -- A pane record (written by a Claude Code SessionStart/SessionEnd hook, e.g.

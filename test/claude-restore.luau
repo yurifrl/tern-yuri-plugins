@@ -1,4 +1,4 @@
--- Checks for lib/restore.luau: `luau test/run.luau` from plugins/claude-cli-restore/.
+-- Checks for features/claude-restore/restore.luau (run by test/run.luau).
 local restore = require("../features/claude-restore/restore")
 local config = require("../lib/config")
 
@@ -81,7 +81,7 @@ end)
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
-	error("claude-cli-restore tests failed")
+	error("claude-restore tests failed")
 end
 
 return nil

@@ -112,12 +112,51 @@ test("every feature defaults on; config can only switch known features", functio
 	eq(problems[1], "unknown key 'chrip'", "typo reported")
 end)
 
-test("shared kv is unscoped under shared.", function()
+test("shared: one file per key under plugin data, last good value on a bad read", function()
 	local t = fake()
+	local files: { [string]: string } = {}
+	t.fs = {
+		exists = function(p: string): boolean return files[p] ~= nil or p == "/d/shared" end,
+		read = function(p: string): string return files[p] end,
+		write = function(p: string, text: string) files[p] = text end,
+		mkdir = function() end,
+	}
+	t.json = {
+		encode = function(v: any): string return "n=" .. tostring(v.n) end,
+		decode = function(text: string): any
+			local n = string.match(text, "^n=(%d+)$")
+			if not n then error("bad json") end
+			return { n = tonumber(n) }
+		end,
+	}
 	local shared = features.shared(t)
-	shared.set("claude-panes", { updated = 1 })
-	eq(t.store["shared.claude-panes"].updated, 1, "stored")
-	eq(shared.get("claude-panes").updated, 1, "read")
+	eq(shared.get("snap"), nil, "missing: nil")
+	shared.set("snap", { n = 1 })
+	eq(files["/d/shared/snap.json"], "n=1", "written to its own file")
+	eq(shared.get("snap").n, 1, "read back")
+	files["/d/shared/snap.json"] = "n=" -- a write in progress
+	eq(shared.get("snap").n, 1, "bad read keeps the last good value")
+	eq(t.store["shared.snap"], nil, "nothing in kv")
+end)
+
+test("reopen chains the command; an action stops at the first handler that consumes it", function()
+	local t = fake()
+	local bus = features.bus(t)
+	bus.add("reopen", function(ev: any): any return ev.command .. " --a" end)
+	bus.add("reopen", function(ev: any): any return nil end)
+	bus.add("reopen", function(ev: any): any return ev.command .. " --c" end)
+	eq(t.handlers.reopen({ command = "omp" }), "omp --a --c", "chained")
+	eq(t.handlers.reopen({ command = "omp" }) ~= nil, true, "returns the result")
+	local calls = 0
+	bus.add("widget_action", function(): any calls += 1; return true end)
+	bus.add("widget_action", function(): any calls += 1; return true end)
+	eq(t.handlers.widget_action({}), true, "consumed")
+	eq(calls, 1, "second handler skipped")
+	local fallthrough = 0
+	bus.add("focus", function(): any fallthrough += 1; return true end)
+	bus.add("focus", function(): any fallthrough += 1 end)
+	t.handlers.focus({})
+	eq(fallthrough, 2, "ordinary events reach every handler")
 end)
 
 print(string.format("features: %d passed, %d failed", passed, failed))

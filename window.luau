@@ -5,7 +5,7 @@
 local boot = require("./lib/boot")
 local features = require("./lib/features")
 
-local settings = boot.run(tern, {
+local settings, _, ctx = boot.run(tern, {
 	["claude-restore"] = require("./features/claude-restore/window"),
 	["tab-status"] = require("./features/tab-status/window"),
 	chirp = require("./features/chirp/window"),
@@ -21,12 +21,28 @@ tern.command({
 	title = "Yuri Plugins: Show features",
 	icon = "provider-anthropic",
 	run = function(cx: WindowCx)
-		local enabled = settings.section("features", features.DEFAULTS)
-		local parts: { string } = {}
-		for _, name in features.ORDER do
-			table.insert(parts, name .. (if enabled[name] then " on" else " off"))
+		-- What runs now (each half records its own), and what config.yaml asks for.
+		local running: { [string]: boolean } = {}
+		for _, half in { "host", "window" } do
+			local list = ctx.shared.get("started-" .. half)
+			if type(list) == "table" then
+				for _, name in list do
+					running[name] = true
+				end
+			end
 		end
-		cx:toast("info", table.concat(parts, " · "), settings.path())
+		local wanted = settings.section("features", features.DEFAULTS)
+		local parts: { string } = {}
+		local stale = false
+		for _, name in features.ORDER do
+			table.insert(parts, name .. (if running[name] then " on" else " off"))
+			stale = stale or (wanted[name] == true) ~= (running[name] == true)
+		end
+		cx:toast(
+			if stale then "error" else "info",
+			table.concat(parts, " · "),
+			if stale then "Not what config.yaml asks for: run Yuri Plugins: Reload, or check the log" else settings.path()
+		)
 	end,
 })
 
