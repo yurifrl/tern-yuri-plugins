@@ -1,7 +1,7 @@
 schema = 1
 id = "tern-yuri-plugins"
-name = "Yuri's Tern Plugins"
-version = "0.1.0"
+name = "Yuri Plugin - Bundle"
+version = "0.1.1"
 description = "Bundle root: installs claude-state, claude-cli-restore, tern-tab-status and chirp, and keeps them at the bundled versions."
 icon = "puzzle"
 host = "host.luau"

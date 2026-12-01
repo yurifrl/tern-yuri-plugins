@@ -1,7 +1,7 @@
 schema = 1
 id = "claude-cli-restore"
-name = "Claude CLI Restore"
-version = "0.5.0"
+name = "Yuri Plugin - Claude CLI Restore"
+version = "0.5.1"
 description = "Resume a Claude Code TUI in its pane when the session daemon restarts, like Tern does for tern acp and omp chats, and give Claude Code panes the Anthropic icon. Commands come from ~/.config/tern-yuri-plugins/config.yaml."
 host = "host.luau"
 window = "window.luau"

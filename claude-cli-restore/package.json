@@ -1,6 +1,6 @@
 {
   "name": "claude-cli-restore",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Claude CLI Restore: resume Claude Code TUIs after the Tern daemon restarts.",
   "license": "MIT",

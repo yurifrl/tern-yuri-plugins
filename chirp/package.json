@@ -1,6 +1,6 @@
 {
   "name": "tern-chirp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Chirp: a Jev-driven robot voice that tells you when a Tern agent wants you.",
   "license": "MIT",

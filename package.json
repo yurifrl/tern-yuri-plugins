@@ -1,6 +1,6 @@
 {
   "name": "tern-yuri-plugins",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Yuri's Tern plugins in one bundle: claude-state, claude-cli-restore, tern-tab-status and chirp.",
   "license": "MIT",
