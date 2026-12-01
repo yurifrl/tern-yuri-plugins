@@ -1,7 +1,7 @@
 --!strict
 -- Claude Code TUIs as agent blocks. They are plain programs in shell panes, so
 -- cx.agents:list() never has them; the claude-state plugin publishes them in a
--- shared file (claude-state/CONTRACT.md) and this turns that snapshot into
+-- shared file (plugins/claude-state/CONTRACT.md) and this turns that snapshot into
 -- AgentBlock-shaped records the watcher already understands.
 
 local M = {}

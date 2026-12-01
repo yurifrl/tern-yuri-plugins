@@ -6,7 +6,8 @@
 local M = {}
 
 -- In install order: claude-state first, since tab-status and chirp read it.
-M.BUNDLED = { "claude-state", "claude-cli-restore", "tern-tab-status", "chirp" }
+-- Each is plugins/<id> in this package; the folder name is the plugin id.
+M.BUNDLED = { "claude-state", "claude-cli-restore", "tab-status", "chirp" }
 
 export type Facts = {
 	name: string,
@@ -66,7 +67,7 @@ end
 
 -- The install command line for an action.
 function M.argv(tern_bin: string, root: string, a: Action): { string }
-	local argv = { tern_bin, "plugin", "install", root .. "/" .. a.name }
+	local argv = { tern_bin, "plugin", "install", root .. "/plugins/" .. a.name }
 	if a.force then
 		table.insert(argv, "--force")
 	end

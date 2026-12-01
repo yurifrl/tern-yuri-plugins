@@ -45,7 +45,7 @@ test("replaces an outdated copy with --force (an upstream chirp, say)", function
 	assert(a, "an action")
 	eq(a.force, true, "force")
 	local argv = bundle.argv("/bin/tern", "/root", a)
-	eq(table.concat(argv, " "), "/bin/tern plugin install /root/chirp --force", "argv")
+	eq(table.concat(argv, " "), "/bin/tern plugin install /root/plugins/chirp --force", "argv")
 end)
 
 test("never touches linked plugins", function()

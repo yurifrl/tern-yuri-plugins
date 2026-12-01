@@ -1,6 +1,6 @@
 {
-  "name": "tern-tab-status",
-  "version": "0.4.1",
+  "name": "tab-status",
+  "version": "0.5.0",
   "private": true,
   "description": "Show OMP, pi and Claude Code activity in Tern's tab status dots, with separate launch commands.",
   "license": "MIT",

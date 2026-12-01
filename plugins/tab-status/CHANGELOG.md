@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 (Yuri's fork)
+
+- Plugin id is now `tab-status` (was `tern-tab-status`), matching its folder
+  `plugins/tab-status` in tern-yuri-plugins. Its data folder moves with the id.
+
 ## 0.4.0 (Yuri's fork)
 
 - The names that mark a pane as Claude Code come from `claude.programs` and

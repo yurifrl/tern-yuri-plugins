@@ -39,7 +39,7 @@ tern.command({
 					name = name,
 					linked = tern.fs.exists(dir .. "/" .. name .. ".path"),
 					installed = manifest(dir .. "/" .. name .. "/plugin.toml"),
-					bundled = manifest(tern.plugin.dir .. "/" .. name .. "/plugin.toml") or "",
+					bundled = manifest(tern.plugin.dir .. "/plugins/" .. name .. "/plugin.toml") or "",
 					attempted = nil,
 					hash = "",
 				})

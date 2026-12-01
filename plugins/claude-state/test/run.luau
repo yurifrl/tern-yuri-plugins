@@ -1,4 +1,4 @@
--- Standalone checks for lib/state.luau: `luau test/run.luau` from claude-state/.
+-- Standalone checks for lib/state.luau: `luau test/run.luau` from plugins/claude-state/.
 local state = require("../lib/state")
 
 local passed, failed = 0, 0

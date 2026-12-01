@@ -37,7 +37,7 @@ local function facts(plugins_dir: string): { bundle.Facts }
 	attempted = if type(attempted) == "table" then attempted else {}
 	local out: { bundle.Facts } = {}
 	for _, name in bundle.BUNDLED do
-		local bundled = read(tern.plugin.dir .. "/" .. name .. "/plugin.toml") or ""
+		local bundled = read(tern.plugin.dir .. "/plugins/" .. name .. "/plugin.toml") or ""
 		table.insert(out, {
 			name = name,
 			linked = tern.fs.exists(plugins_dir .. "/" .. name .. ".path"),

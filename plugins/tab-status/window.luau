@@ -24,7 +24,7 @@ end
 local function optional(value)
     return if value == tern.json.null then nil else value
 end
--- Claude Code TUIs, as the claude-state plugin publishes them (claude-state/CONTRACT.md).
+-- Claude Code TUIs, as the claude-state plugin publishes them (plugins/claude-state/CONTRACT.md).
 -- Absent, stale or unreadable: nil, and Claude panes fall back to Tern's own status.
 local CLAUDE_FILE = (tern.getenv("HOME") or "") .. "/.local/state/tern-yuri-plugins/claude-panes.json"
 local CLAUDE_STALE_MS = 15000

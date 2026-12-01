@@ -7,19 +7,19 @@
 #   scripts/sync-shared.sh --check   exit 1 when a copy differs (npm test runs this)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
-users="claude-cli-restore tern-tab-status"
+users="claude-cli-restore tab-status"
 files="yaml.luau config.luau"
 status=0
 for pkg in $users; do
 	for f in $files; do
 		if [ "${1:-}" = "--check" ]; then
-			if ! cmp -s "$root/shared/$f" "$root/$pkg/lib/$f"; then
-				echo "$pkg/lib/$f differs from shared/$f: run scripts/sync-shared.sh" >&2
+			if ! cmp -s "$root/shared/$f" "$root/plugins/$pkg/lib/$f"; then
+				echo "plugins/$pkg/lib/$f differs from shared/$f: run scripts/sync-shared.sh" >&2
 				status=1
 			fi
 		else
-			mkdir -p "$root/$pkg/lib"
-			cp "$root/shared/$f" "$root/$pkg/lib/$f"
+			mkdir -p "$root/plugins/$pkg/lib"
+			cp "$root/shared/$f" "$root/plugins/$pkg/lib/$f"
 		fi
 	done
 done

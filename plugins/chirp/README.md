@@ -15,7 +15,7 @@ Tested with Tern 0.6.1 on macOS. MIT licensed.
 ## Install
 
 ```sh
-tern plugin install github.com/yurifrl/tern-yuri-plugins/chirp
+tern plugin install github.com/yurifrl/tern-yuri-plugins/plugins/chirp
 ```
 
 `tern plugin list` should show `chirp … ready`. Chirp runs in the window half of the plugin. If your window was open before you installed it, run the palette's **Reload plugins** once.
@@ -57,7 +57,7 @@ Chirp reads the agent list from Tern's memory every 700 ms.
 
 ### Claude Code
 
-Claude Code run as a TUI in a pane (`claude`, `c --cli`) is a plain program, not a Tern agent block, so Tern's agent list never has it. With the [claude-state](https://github.com/yurifrl/tern-yuri-plugins/blob/main/claude-state/CONTRACT.md) plugin installed, Chirp also watches every Claude Code pane: it speaks when Claude finishes a turn or stops for a permission prompt or a question, reading Claude's last message from its transcript. Without claude-state, only agent blocks (omp, `tern acp`, `tclaude`) are heard. It plays sound with `afplay` on macOS and `paplay` on Linux.
+Claude Code run as a TUI in a pane (`claude`, `c --cli`) is a plain program, not a Tern agent block, so Tern's agent list never has it. With the [claude-state](https://github.com/yurifrl/tern-yuri-plugins/blob/main/plugins/claude-state/CONTRACT.md) plugin installed, Chirp also watches every Claude Code pane: it speaks when Claude finishes a turn or stops for a permission prompt or a question, reading Claude's last message from its transcript. Without claude-state, only agent blocks (omp, `tern acp`, `tclaude`) are heard. It plays sound with `afplay` on macOS and `paplay` on Linux.
 
 ## Commands
 

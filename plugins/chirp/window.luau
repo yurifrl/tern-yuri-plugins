@@ -4,7 +4,7 @@
 --
 -- Each POLL_MS this reads cx.agents:list() (Tern's agent blocks: omp, tern acp,
 -- tclaude) plus the Claude Code TUIs the claude-state plugin publishes
--- (claude-state/CONTRACT.md), which are plain programs in shell panes and so
+-- (plugins/claude-state/CONTRACT.md), which are plain programs in shell panes and so
 -- never appear as agent blocks. Every window of a session sees the same agents,
 -- so a shared tern.kv record keeps a turn from being spoken once per window.
 

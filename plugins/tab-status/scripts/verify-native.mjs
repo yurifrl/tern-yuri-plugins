@@ -228,7 +228,7 @@ async function logScan() {
       if (entry.isDirectory()) await visit(file);
       else if (entry.isFile()) {
         const lines = (await readFile(file, "utf8")).split("\n");
-        lines.forEach((line, index) => { if (/(tern-tab-status|tern-status-verification)/i.test(line) && /(error|failed|panic|exception|stack traceback)/i.test(line)) findings.push({ file, line: index + 1, text: line }); });
+        lines.forEach((line, index) => { if (/(tab-status|tern-tab-status|tern-status-verification)/i.test(line) && /(error|failed|panic|exception|stack traceback)/i.test(line)) findings.push({ file, line: index + 1, text: line }); });
       }
     }
   }
@@ -281,9 +281,9 @@ async function main() {
   command(ternBin, ["plugin", "install", source, "--json"]);
   command(ternBin, ["plugin", "install", observer, "--json"]);
   const installed = JSON.parse(command(ternBin, ["plugin", "list", "--json"]));
-  assert.ok(installed.plugins.some(plugin => plugin.id === "tern-tab-status" && plugin.status === "ready"), JSON.stringify(installed));
+  assert.ok(installed.plugins.some(plugin => plugin.id === "tab-status" && plugin.status === "ready"), JSON.stringify(installed));
   assert.deepEqual(installed.problems, []);
-  const installedDirectory = join(ternDir, "plugins", "tern-tab-status");
+  const installedDirectory = join(ternDir, "plugins", "tab-status");
   const installedHashes = {};
   for (const [file, hash] of Object.entries(hashes)) {
     installedHashes[file] = createHash("sha256").update(await readFile(join(installedDirectory, file))).digest("hex");

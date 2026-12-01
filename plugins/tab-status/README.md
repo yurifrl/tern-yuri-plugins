@@ -23,7 +23,7 @@ tab's own color.
 - `omp` and `pi`, as upstream: pi's working dot waits for the daemon's
   progress flag (`tern inspect --json`).
 - **Claude Code**: any pane the
-  [claude-state](https://github.com/yurifrl/tern-yuri-plugins/blob/main/claude-state/CONTRACT.md)
+  [claude-state](https://github.com/yurifrl/tern-yuri-plugins/blob/main/plugins/claude-state/CONTRACT.md)
   plugin publishes, plus panes recognised by name. By default only the
   `claude` program, or a shell running `claude …`, counts; wrappers are
   listed in the bundle's config file, read on every refresh:
@@ -49,7 +49,7 @@ tab's own color.
 Part of [tern-yuri-plugins](https://github.com/yurifrl/tern-yuri-plugins); on its own:
 
 ```sh
-tern plugin install github.com/yurifrl/tern-yuri-plugins/tern-tab-status
+tern plugin install github.com/yurifrl/tern-yuri-plugins/plugins/tab-status
 ```
 
 ## Develop

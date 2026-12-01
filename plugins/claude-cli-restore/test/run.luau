@@ -1,4 +1,4 @@
--- Checks for lib/restore.luau: `luau test/run.luau` from claude-cli-restore/.
+-- Checks for lib/restore.luau: `luau test/run.luau` from plugins/claude-cli-restore/.
 local restore = require("../lib/restore")
 local config = require("../lib/config")
 

@@ -2,15 +2,15 @@
   "name": "tern-yuri-plugins",
   "version": "0.1.1",
   "private": true,
-  "description": "Yuri's Tern plugins in one bundle: claude-state, claude-cli-restore, tern-tab-status and chirp.",
+  "description": "Yuri's Tern plugins in one bundle: claude-state, claude-cli-restore, tab-status and chirp.",
   "license": "MIT",
   "scripts": {
     "test": "npm run test:shared && npm run test:root && npm run test:claude-state && npm run test:claude-cli-restore && npm run test:chirp && npm run test:tab-status",
     "test:shared": "sh scripts/sync-shared.sh --check && luau-analyze shared/*.luau && luau shared/test.luau",
     "test:root": "luau-analyze lib/*.luau test/*.luau && luau-compile --null host.luau window.luau && luau test/run.luau",
-    "test:claude-state": "npm --prefix claude-state test",
-    "test:claude-cli-restore": "npm --prefix claude-cli-restore test",
-    "test:chirp": "npm --prefix chirp test",
-    "test:tab-status": "npm --prefix tern-tab-status ci --silent && npm --prefix tern-tab-status run check"
+    "test:claude-state": "npm --prefix plugins/claude-state test",
+    "test:claude-cli-restore": "npm --prefix plugins/claude-cli-restore test",
+    "test:chirp": "npm --prefix plugins/chirp test",
+    "test:tab-status": "npm --prefix plugins/tab-status ci --silent && npm --prefix plugins/tab-status run check"
   }
 }
