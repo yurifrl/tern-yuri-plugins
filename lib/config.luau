@@ -101,6 +101,9 @@ export type Io = {
 export type Reader = {
 	--- The section `name` merged over `defaults`.
 	section: (name: string, defaults: Json) -> Json,
+	--- The section `name` as written (nil when absent), for a feature that
+	--- validates its own nested settings; the same table until the file changes.
+	raw: (name: string) -> any,
 	--- The config file's path.
 	path: () -> string,
 }
@@ -158,6 +161,10 @@ function M.reader(io: Io): Reader
 				io.warn("tern-yuri-plugins: " .. M.path(io.getenv) .. " [" .. name .. "]: " .. table.concat(problems, "; "))
 			end
 			return merged
+		end,
+		raw = function(name: string): any
+			local d = doc()
+			return if type(d) == "table" then d[name] else nil
 		end,
 		path = function(): string
 			return M.path(io.getenv)

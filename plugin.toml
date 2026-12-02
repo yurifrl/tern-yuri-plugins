@@ -1,8 +1,13 @@
 schema = 1
 id = "tern-yuri-plugins"
 name = "Yuri Plugins"
-version = "0.2.7"
-description = "Claude Code in Tern: status dots, a beep when a turn ends, resume after a daemon restart, and Claude's live state. Each feature switches on or off in ~/.config/tern-yuri-plugins/config.yaml."
+version = "0.3.0"
+description = "Claude Code in Tern (live state, resume after a daemon restart, status dots, a beep when a turn ends) and the omp statusline widgets. Each feature switches on or off in ~/.config/tern-yuri-plugins/config.yaml."
 icon = "provider-anthropic"
 host = "host.luau"
 window = "window.luau"
+
+# features/statusline: the floating detail card (features/statusline/host.luau).
+[[blocks]]
+id = "statusline-card"
+title = "Statusline"

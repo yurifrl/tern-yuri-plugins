@@ -7,6 +7,8 @@
 --   kv        keys stored as "<name>.<key>"
 --   command   ids registered as "<name>-<id>"
 --   css       sheets named "<name>-<id>"
+--   block     block.define ids registered as "<name>-<id>" (declare them so in
+--             plugin.toml [[blocks]])
 --   on        handlers join one dispatcher per event (see `bus`), so two
 --             features may listen to the same event; a `spawn` handler's
 --             returned spec feeds the next one
@@ -19,7 +21,7 @@
 local M = {}
 
 -- Load order: claude-state publishes what tab-status and chirp read.
-M.ORDER = { "claude-state", "claude-restore", "tab-status", "chirp" }
+M.ORDER = { "claude-state", "claude-restore", "tab-status", "chirp", "statusline" }
 
 -- `features` in config.yaml: every feature on unless switched off.
 M.DEFAULTS = {
@@ -27,6 +29,7 @@ M.DEFAULTS = {
 	["claude-restore"] = true,
 	["tab-status"] = true,
 	chirp = true,
+	statusline = true,
 } :: { [string]: any }
 
 export type Bus = {
@@ -163,6 +166,15 @@ function M.scope(tern: any, name: string, dir: string, bus: Bus): any
 		css = function(id: string, css: string): any
 			return tern.css(name .. "-" .. id, css)
 		end,
+		block = setmetatable({
+			define = function(id: string, spec: any): any
+				return tern.block.define(name .. "-" .. id, spec)
+			end,
+		}, {
+			__index = function(_, key: string): any
+				return tern.block[key]
+			end,
+		}),
 		on = function(event: string, fn: (...any) -> any)
 			bus.add(event, fn)
 		end,

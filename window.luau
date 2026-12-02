@@ -9,6 +9,7 @@ local settings, _, ctx = boot.run(tern, {
 	["claude-restore"] = require("./features/claude-restore/window"),
 	["tab-status"] = require("./features/tab-status/window"),
 	chirp = require("./features/chirp/window"),
+	statusline = require("./features/statusline/window"),
 })
 
 local function tern_bin(): string
