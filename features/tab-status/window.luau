@@ -18,7 +18,6 @@ local pending = nil
 local previous_css = nil
 local pi_working = {}
 local inspecting = false
-local claude_states = {}
 -- Which panes run Claude Code: `claude` in config.yaml (program names and
 -- command-line first words), read on every refresh.
 local function claude_names()
@@ -46,21 +45,6 @@ local function set_read(pane_id, value)
     if m[key] == (value or nil) then return end
     m[key] = value or nil
     tern.kv.set("read", m)
-end
--- Claude turns that ended while their pane was not focused, under kv "done"
--- by the pane's event id: Tern never marks a Claude TUI pane done (its `c`
--- command keeps running), so this is what shows green for it. Cleared when
--- the pane is focused or Claude starts working again; pruned with "read".
-local function done_marks()
-    local ok, value = pcall(tern.kv.get, "done")
-    return if ok and type(value) == "table" then value else {}
-end
-local function set_done(pane_id, value)
-    local m = done_marks()
-    local key = tostring(pane_id)
-    if m[key] == (value or nil) then return end
-    m[key] = value or nil
-    tern.kv.set("done", m)
 end
 local function supported(cx, pane, exact, claude)
     if claude and claude[exact] then return "claude" end
@@ -116,19 +100,18 @@ local function sync(cx, sampled)
                 -- Claude's own status, when claude-state publishes it, beats the pane's busy flag.
                 local agent = if program == "claude" and claude then claude[exact] else nil
                 local agent_state = if type(agent) == "table" then agent.state else nil
-                -- Claude TUIs send no agent_finished: a turn that ends while the pane is
-                -- unfocused is remembered as done (green) until the pane is visited.
-                local before = claude_states[exact]
-                claude_states[exact] = agent_state
-                if agent_state == "working" or pane.focused then
-                    set_done(pane.pane, nil)
-                elseif before == "working" and agent_state == "idle" then
-                    set_done(pane.pane, true)
-                end
-                local read = is_read(pane.pane)
-                if pane.focused and pane.alert and not read then
-                    read = true
-                    set_read(pane.pane, true)
+                local read
+                if program == "claude" then
+                    -- A Claude TUI never sends agent_finished, which is what resets a read
+                    -- mark each turn, so a mark would hide its results for good. Tern's own
+                    -- unseen alert says the same thing and clears when the tab is focused.
+                    read = not pane.alert
+                else
+                    read = is_read(pane.pane)
+                    if pane.focused and pane.alert and not read then
+                        read = true
+                        set_read(pane.pane, true)
+                    end
                 end
                 local selector = ':is(#sidebar,#tabbar) .tn-dk-c[data-pane="' .. exact .. '"]'
                 local working = if program == "pi" then pi_working[exact] == true
@@ -138,10 +121,6 @@ local function sync(cx, sampled)
                     table.insert(rules, selector .. "[data-st='working']::after{display:block;background:#4c9eff;z-index:1;}")
                 end
                 table.insert(rules, selector .. "[data-st='waiting']::after{display:block;background:#e3c04b;z-index:3;}")
-                if agent_state == "idle" and done_marks()[tostring(pane.pane)] == true then
-                    -- Forced like waiting: Tern's own status for the pane stays "working".
-                    table.insert(late, selector .. "[data-st]::after{display:block !important;background:#4cbb70 !important;animation:none !important;}")
-                end
                 if agent_state == "waiting_input" then
                     -- Claude asks through a notification, which Tern shows as any status: paint it
                     -- waiting over the working pulse (an animation beats plain declarations) and the
@@ -161,11 +140,6 @@ local function sync(cx, sampled)
             if not live[key] then m[key] = nil; changed = true end
         end
         if changed then tern.kv.set("read", m) end
-        local d, dchanged = done_marks(), false
-        for key in pairs(d) do
-            if not live[key] then d[key] = nil; dchanged = true end
-        end
-        if dchanged then tern.kv.set("done", d) end
     end
     for _, rule in ipairs(late) do table.insert(rules, rule) end
     local css = table.concat(rules, "\n")
@@ -222,10 +196,7 @@ tern.on("agent_finished", function(ev, cx)
 end)
 tern.on("focus", function(_, cx)
     local pane = cx.session:focused()
-    if pane then
-        set_read(pane, true)
-        set_done(pane, nil)
-    end
+    if pane then set_read(pane, true) end
     sync(cx)
     schedule(POLL_MS)
 end)

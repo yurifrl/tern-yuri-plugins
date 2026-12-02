@@ -1,7 +1,7 @@
 schema = 1
 id = "tern-yuri-plugins"
 name = "Yuri Plugins"
-version = "0.2.6"
+version = "0.2.7"
 description = "Claude Code in Tern: status dots, a beep when a turn ends, resume after a daemon restart, and Claude's live state. Each feature switches on or off in ~/.config/tern-yuri-plugins/config.yaml."
 icon = "provider-anthropic"
 host = "host.luau"

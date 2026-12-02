@@ -531,7 +531,7 @@ test("without a config, only claude counts as Claude Code", function()
         r:focus(pane)
         r.cx.session.surface = function() error("Claude executable needs no surface") end
         r:tick()
-        equal(read(r, pane), true, "Supported executable " .. program)
+        assert(string.find(r.css, 'data-pane="1"', 1, true), "Supported executable " .. program)
     end
     for _, program in ipairs({"c", "headroom", "tclaude"}) do
         local r = runtime()
@@ -539,7 +539,7 @@ test("without a config, only claude counts as Claude Code", function()
         pane.alert = true
         r:focus(pane)
         r:tick()
-        equal(read(r, pane), nil, "Wrapper " .. program .. " needs the config")
+        equal(string.find(r.css, 'data-pane="1"', 1, true), nil, "Wrapper needs the config: " .. program)
     end
     local r = runtime()
     local pane, exact = r:add(1, "/opt/homebrew/bin/fish")
@@ -559,7 +559,7 @@ test("the config's programs and command prefixes identify Claude Code panes", fu
         pane.alert = true
         r:focus(pane)
         r:tick()
-        equal(read(r, pane), true, "Configured executable " .. program)
+        assert(string.find(r.css, 'data-pane="1"', 1, true), "Configured executable " .. program)
     end
     for _, line in ipairs({"c --cli", "claude --resume abc", "c"}) do
         local r = runtime()
@@ -606,13 +606,14 @@ end)
 
 test("claude-state working, waiting and idle drive the dots", function()
     local r = runtime()
-    local _, exact = r:add(1, "claude")
+    local pane, exact = r:add(1, "claude")
     local selector = '.tn-dk-c[data-pane="' .. exact .. '"]'
     claude_file(r, {[exact] = {state = "working", status = "busy"}})
     r:tick()
     assert(has(r.css, selector .. "[data-st='working']::after{display:block"), "Working dot while busy")
     assert(not has(r.css, selector .. "[data-st]::after"), "No forced waiting while busy")
     claude_file(r, {[exact] = {state = "waiting_input", status = "waiting"}})
+    pane.alert = true -- Claude's prompt also raised Tern's alert: yellow must still win
     r:tick()
     assert(not has(r.css, selector .. "[data-st='working']::after{display:block"), "No working dot while waiting")
     local forced = selector .. "[data-st]::after{display:block !important;background:#e3c04b !important;animation:none !important;}"
@@ -625,45 +626,37 @@ test("claude-state working, waiting and idle drive the dots", function()
     assert(not has(r.css, selector .. "[data-st]::after"), "Idle shows no forced waiting")
 end)
 
-test("a Claude turn that ends away from the pane shows green until visited", function()
+test("a Claude pane is green exactly while Tern has an unseen alert for it", function()
     local r = runtime()
     local pane, exact = r:add(1, "claude")
-    local green = '.tn-dk-c[data-pane="' .. exact .. '"][data-st]::after{display:block !important;background:#4cbb70 !important;animation:none !important;}'
-    claude_file(r, {[exact] = {state = "working", status = "busy"}})
-    r:tick()
-    equal(has(r.css, green), false, "No green while working")
+    local green = '.tn-dk-c[data-pane="' .. exact .. "\"][data-st='done']::after"
     claude_file(r, {[exact] = {state = "idle", status = "idle"}})
     r:tick()
-    assert(has(r.css, green), "Green once the turn ends unseen")
+    equal(has(r.css, green), false, "No alert: no green")
+    pane.alert = true
     r:tick()
-    assert(has(r.css, green), "Green stays until visited")
+    assert(has(r.css, green), "Tern's unseen alert shows green")
+    -- Visiting the tab is Tern's business: it clears the alert, and green goes.
     r:focus(pane)
     r:event("focus")
-    equal(has(r.css, green), false, "Visiting clears green")
-    -- A turn that ends while focused never goes green.
-    claude_file(r, {[exact] = {state = "working", status = "busy"}})
+    pane.alert = false
     r:tick()
-    claude_file(r, {[exact] = {state = "idle", status = "idle"}})
-    r:tick()
-    equal(has(r.css, green), false, "Watched turn stays plain")
-    -- Working again clears a pending green.
+    equal(has(r.css, green), false, "Alert cleared: green gone")
+    -- The next unseen turn is green again: no read mark left behind hides it.
     r:focus(nil)
-    claude_file(r, {[exact] = {state = "working", status = "busy"}})
+    pane.alert = true
     r:tick()
-    claude_file(r, {[exact] = {state = "idle", status = "idle"}})
-    r:tick()
-    assert(has(r.css, green), "Green after another unseen turn")
-    claude_file(r, {[exact] = {state = "working", status = "busy"}})
-    r:tick()
-    equal(has(r.css, green), false, "Working again clears it")
+    assert(has(r.css, green), "Second unseen turn green too")
 end)
 
-test("idle Claude panes seen at startup are not green", function()
+test("a Claude pane never gets a read mark", function()
     local r = runtime()
-    local _, exact = r:add(1, "claude")
+    local pane, exact = r:add(1, "claude")
     claude_file(r, {[exact] = {state = "idle", status = "idle"}})
+    pane.alert = true
+    r:focus(pane)
     r:tick()
-    equal(has(r.css, "#4cbb70 !important"), false, "No turn ended while watching")
+    equal((r.store["read"] or {})[tostring(pane.pane)], nil, "No mark written while focused with an alert")
 end)
 
 test("a stale or missing claude-state file falls back to Tern's own status", function()
