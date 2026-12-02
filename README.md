@@ -30,7 +30,10 @@ not a Tern agent block, so Tern's agent list never has it. But Claude Code
 keeps `~/.claude/sessions/<pid>.json` current with a `status` (`busy`,
 `shell`, `waiting`, `idle`), and every process started in a Tern pane
 inherits `TERN_PANE`. `claude-state` joins the two once a second and, when a
-turn ends, reads the last message from the transcript. tab-status and chirp
+turn ends, reads the last message from the transcript. For a Claude pane, tab-status
+shows blue while Claude works, yellow while it waits for you, and green when a
+turn ended while you were in another pane (until you visit it); chirp beeps
+when a turn ends or Claude stops to ask. tab-status and chirp
 fall back to Tern's own information when `claude-state` is off.
 
 ### claude-restore
